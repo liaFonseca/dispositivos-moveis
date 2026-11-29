@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- O tema "a sério" está em Compose (ui/theme/Theme.kt). Este só serve para a janela inicial. -->
+    <style name="Theme.Trilhos" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

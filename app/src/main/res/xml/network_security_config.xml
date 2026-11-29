@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O backend local corre em HTTP (sem HTTPS), por isso permitimos tráfego "cleartext" só para estes endereços. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <!-- Se testarem num telemóvel real, acrescentem aqui o IP do PC, ex.: 192.168.1.50 -->
+    </domain-config>
+</network-security-config>

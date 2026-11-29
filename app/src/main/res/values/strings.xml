@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Trilhos</string>
+    <string name="notification_channel_name">Novos conteúdos</string>
+    <string name="notification_channel_description">Avisos de novas publicações, comentários e mensagens</string>
+</resources>

@@ -1,0 +1,72 @@
+"""
+social-service (Pessoa C): mensagens entre utilizadores, partilha de publicações e notificações.
+Documentação interativa: http://localhost:8006/docs
+"""
+import sqlite3
+from typing import List, Optional
+
+from fastapi import Depends, FastAPI, HTTPException, Response
+from pydantic import BaseModel, Field
+
+from common.auth import CurrentUser, require_user
+from common.database import get_db, init_db
+
+from . import db
+
+app = FastAPI(title="social-service", description="Mensagens, partilhas e notificações")
+
+
+@app.on_event("startup")
+def startup():
+    init_db(db.SCHEMA)
+
+
+class SendMessageRequest(BaseModel):
+    to_user_id: str
+    text: str = Field(min_length=1, max_length=2000)
+    shared_post_id: Optional[str] = None
+
+
+class NotifyRequest(BaseModel):
+    user_ids: List[str]
+    title: str
+    body: str
+    post_id: Optional[str] = None
+
+
+@app.get("/social/messages")
+def my_messages(user: CurrentUser = Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
+    return db.get_messages(conn, user.id)
+
+
+@app.post("/social/messages")
+def send_message(body: SendMessageRequest, user: CurrentUser = Depends(require_user),
+                 conn: sqlite3.Connection = Depends(get_db)):
+    """Mensagem normal ou partilha de uma publicação (quando traz shared_post_id)."""
+    if body.to_user_id == user.id:
+        raise HTTPException(400, "Não podes enviar mensagens a ti próprio")
+    message = db.send_message(conn, user.id, user.username, body.to_user_id, body.text.strip(), body.shared_post_id)
+    title = "Partilharam uma publicação contigo" if body.shared_post_id else "Nova mensagem"
+    db.add_notifications(conn, [body.to_user_id], title, f"@{user.username}: {body.text.strip()[:60]}",
+                         body.shared_post_id)
+    return message
+
+
+@app.get("/social/notifications")
+def my_notifications(since: int = 0, user: CurrentUser = Depends(require_user),
+                     conn: sqlite3.Connection = Depends(get_db)):
+    """Usado pelo NotificationWorker da app: devolve só o que é mais recente do que 'since' (epoch ms)."""
+    return db.get_notifications(conn, user.id, since)
+
+
+# ---------- Endpoint interno: os outros serviços criam notificações aqui ----------
+
+@app.post("/internal/notifications", status_code=204)
+def create_notifications(body: NotifyRequest, conn: sqlite3.Connection = Depends(get_db)):
+    db.add_notifications(conn, body.user_ids, body.title, body.body, body.post_id)
+    return Response(status_code=204)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "social"}

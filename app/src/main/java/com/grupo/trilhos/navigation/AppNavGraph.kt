@@ -1,0 +1,160 @@
+package com.grupo.trilhos.navigation
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.grupo.trilhos.ui.components.LoginRequired
+import com.grupo.trilhos.ui.screens.auth.LoginScreen
+import com.grupo.trilhos.ui.screens.auth.RegisterScreen
+import com.grupo.trilhos.ui.screens.explore.ExploreScreen
+import com.grupo.trilhos.ui.screens.feed.FeedScreen
+import com.grupo.trilhos.ui.screens.post.PostDetailScreen
+import com.grupo.trilhos.ui.screens.post.PublishScreen
+import com.grupo.trilhos.ui.screens.profile.ProfileScreen
+import com.grupo.trilhos.ui.screens.social.DashboardScreen
+import com.grupo.trilhos.ui.screens.social.ListsScreen
+import com.grupo.trilhos.ui.screens.social.MessagesScreen
+import com.grupo.trilhos.viewmodel.AppViewModelProvider
+import com.grupo.trilhos.viewmodel.SessionViewModel
+
+private data class BottomItem(val route: String, val pattern: String, val label: String, val icon: ImageVector)
+
+private val bottomItems = listOf(
+    BottomItem(Routes.FEED, Routes.FEED, "Feed", Icons.Filled.Home),
+    BottomItem(Routes.EXPLORE, Routes.EXPLORE, "Explorar", Icons.Filled.Search),
+    BottomItem(Routes.PUBLISH, Routes.PUBLISH, "Publicar", Icons.Filled.AddCircle),
+    BottomItem(Routes.MY_PROFILE, Routes.PROFILE, "Perfil", Icons.Filled.Person),
+)
+
+/** Raiz da UI: barra inferior + NavHost com todos os ecrãs (Lab 4). */
+@Composable
+fun TrilhosApp(navController: NavHostController = rememberNavController()) {
+    val sessionViewModel: SessionViewModel = viewModel(factory = AppViewModelProvider.Factory)
+    val session by sessionViewModel.session.collectAsStateWithLifecycle()
+
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentPattern = backStackEntry?.destination?.route
+    val showBottomBar = bottomItems.any { it.pattern == currentPattern }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),   // cada ecrã trata das suas margens (TopAppBar)
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar {
+                    bottomItems.forEach { item ->
+                        NavigationBarItem(
+                            selected = currentPattern == item.pattern,
+                            onClick = {
+                                navController.navigate(item.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(item.icon, contentDescription = item.label) },
+                            label = { Text(item.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = Routes.FEED,
+            modifier = Modifier.padding(padding),
+        ) {
+            val goToLogin = { navController.navigate(Routes.LOGIN) }
+            val openPost = { postId: String -> navController.navigate(Routes.postDetail(postId)) }
+
+            // ---------- Barra inferior ----------
+            composable(Routes.FEED) {
+                FeedScreen(session = session, onPostClick = openPost)
+            }
+            composable(Routes.EXPLORE) {
+                ExploreScreen(onPostClick = openPost, onUserClick = { navController.navigate(Routes.profile(it)) })
+            }
+            composable(Routes.PUBLISH) {
+                if (session == null) {
+                    LoginRequired(onLoginClick = goToLogin, message = "Entra para publicares os teus sítios")
+                } else {
+                    PublishScreen(onPublished = {
+                        navController.navigate(Routes.FEED) { popUpTo(Routes.FEED) { inclusive = true } }
+                    })
+                }
+            }
+            composable(
+                Routes.PROFILE,
+                arguments = listOf(navArgument("userId") { type = NavType.StringType }),
+            ) {
+                ProfileScreen(
+                    session = session,
+                    onPostClick = openPost,
+                    onLoginClick = goToLogin,
+                    onDashboardClick = { navController.navigate(Routes.DASHBOARD) },
+                    onListsClick = { navController.navigate(Routes.LISTS) },
+                    onMessagesClick = { navController.navigate(Routes.MESSAGES) },
+                    onLogout = sessionViewModel::logout,
+                )
+            }
+
+            // ---------- Detalhe ----------
+            composable(
+                Routes.POST_DETAIL,
+                arguments = listOf(navArgument("postId") { type = NavType.StringType }),
+            ) {
+                PostDetailScreen(
+                    isLoggedIn = session != null,
+                    onBack = { navController.popBackStack() },
+                    onAuthorClick = { navController.navigate(Routes.profile(it)) },
+                    onLoginClick = goToLogin,
+                )
+            }
+
+            // ---------- Autenticação (Pessoa A) ----------
+            composable(Routes.LOGIN) {
+                LoginScreen(
+                    onLoggedIn = { navController.popBackStack() },
+                    onRegisterClick = { navController.navigate(Routes.REGISTER) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.REGISTER) {
+                RegisterScreen(
+                    onRegistered = { navController.popBackStack(Routes.LOGIN, inclusive = true) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            // ---------- Social (Pessoa C) ----------
+            composable(Routes.DASHBOARD) { DashboardScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.LISTS) { ListsScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.MESSAGES) {
+                MessagesScreen(onBack = { navController.popBackStack() }, onPostClick = openPost)
+            }
+        }
+    }
+}

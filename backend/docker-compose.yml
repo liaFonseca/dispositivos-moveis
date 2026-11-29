@@ -1,0 +1,85 @@
+# Nome do projeto Docker (evita conflitos com outros projetos numa pasta chamada "backend")
+name: trilhos
+
+# Arrancar tudo:   docker compose up --build
+# Parar:           docker compose down        (os dados ficam guardados nos volumes)
+# Apagar dados:    docker compose down -v
+
+# Configuração comum a todos os serviços
+x-service-env: &service-env
+  JWT_SECRET: ${JWT_SECRET:-trilhos-chave-secreta-de-desenvolvimento-mudar-em-producao}
+  USERS_URL: http://users-service:8000
+  POSTS_URL: http://posts-service:8000
+  INTERACTIONS_URL: http://interactions-service:8000
+  SOCIAL_URL: http://social-service:8000
+
+services:
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"            # a app liga-se aqui
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    restart: unless-stopped
+
+  # ---------- Pessoa A ----------
+  users-service:
+    build: { context: ., dockerfile: users-service/Dockerfile }
+    environment:
+      <<: *service-env
+    volumes: [users-data:/data]
+    ports: ["8001:8000"]     # documentação: http://localhost:8001/docs
+    restart: unless-stopped
+
+  # ---------- Pessoa B ----------
+  posts-service:
+    build: { context: ., dockerfile: posts-service/Dockerfile }
+    environment:
+      <<: *service-env
+    volumes: [posts-data:/data]
+    ports: ["8002:8000"]
+    restart: unless-stopped
+
+  media-service:
+    build: { context: ., dockerfile: media-service/Dockerfile }
+    environment:
+      <<: *service-env
+      # Opcional. Vazio = o media-service devolve URLs relativas e a app junta o seu próprio endereço.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+    volumes: [media-data:/data]
+    ports: ["8003:8000"]
+    restart: unless-stopped
+
+  # ---------- Pessoa C ----------
+  interactions-service:
+    build: { context: ., dockerfile: interactions-service/Dockerfile }
+    environment:
+      <<: *service-env
+    volumes: [interactions-data:/data]
+    ports: ["8004:8000"]
+    restart: unless-stopped
+
+  lists-service:
+    build: { context: ., dockerfile: lists-service/Dockerfile }
+    environment:
+      <<: *service-env
+    volumes: [lists-data:/data]
+    ports: ["8005:8000"]
+    restart: unless-stopped
+
+  social-service:
+    build: { context: ., dockerfile: social-service/Dockerfile }
+    environment:
+      <<: *service-env
+    volumes: [social-data:/data]
+    ports: ["8006:8000"]
+    restart: unless-stopped
+
+# Cada serviço tem o seu volume = a sua base de dados independente
+volumes:
+  users-data:
+  posts-data:
+  media-data:
+  interactions-data:
+  lists-data:
+  social-data:

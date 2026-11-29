@@ -1,0 +1,87 @@
+package com.grupo.trilhos.ui.screens.feed
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.grupo.trilhos.R
+import com.grupo.trilhos.model.Session
+import com.grupo.trilhos.ui.components.CategoryFilterRow
+import com.grupo.trilhos.ui.components.ErrorBanner
+import com.grupo.trilhos.ui.components.PostCard
+import com.grupo.trilhos.ui.components.SortMenu
+import com.grupo.trilhos.viewmodel.AppViewModelProvider
+import com.grupo.trilhos.viewmodel.FeedViewModel
+
+/** Feed principal. Dono: Pessoa B. */
+@Composable
+fun FeedScreen(
+    session: Session?,
+    onPostClick: (String) -> Unit,
+    viewModel: FeedViewModel = viewModel(factory = AppViewModelProvider.Factory),
+) {
+    val posts by viewModel.posts.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Quando alguém faz login/logout, o feed muda (interesses vs popularidade)
+    LaunchedEffect(session?.userId) { viewModel.refresh() }
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(stringResource(R.string.app_name)) },   // o nome muda em res/values/strings.xml
+            actions = {
+                SortMenu(selected = state.sort, onSelect = viewModel::setSort)
+                IconButton(onClick = viewModel::refresh) { Icon(Icons.Filled.Refresh, contentDescription = "Atualizar") }
+            },
+        )
+        CategoryFilterRow(selected = state.category, onSelect = viewModel::setCategory)
+        state.errorMessage?.let { ErrorBanner(it) }
+
+        // Puxar a lista para baixo também atualiza (além do botão ↻)
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (posts.isEmpty() && !state.isRefreshing) {
+                    item {
+                        Text(
+                            if (state.category != null) "Ainda não há publicações em ${state.category!!.label}."
+                            else "Ainda não há publicações. Sê o primeiro a publicar!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                items(posts, key = { it.id }) { post ->
+                    PostCard(post = post, onClick = { onPostClick(post.id) })
+                }
+            }
+        }
+    }
+}
