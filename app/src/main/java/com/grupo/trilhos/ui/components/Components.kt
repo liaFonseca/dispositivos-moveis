@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.grupo.trilhos.data.remote.thumbnailUrl
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.Post
 import com.grupo.trilhos.model.SortOrder
@@ -62,16 +64,24 @@ fun activitySummary(post: Post): String? {
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
+/**
+ * true quando a rede é medida (dados móveis): as listas pedem miniaturas em vez das fotos originais.
+ * É definido uma vez no MainActivity e chega a todos os PostCard sem passar por cada ecrã/ViewModel.
+ */
+val LocalUseThumbnails = compositionLocalOf { false }
+
 /** Cartão de uma publicação no feed / pesquisa / perfil. Stateless: recebe dados e reporta cliques (Lab 3). */
 @Composable
 fun PostCard(post: Post, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // Em dados móveis basta a miniatura: o cartão é pequeno e poupa MB. O detalhe mostra sempre o original.
+    val photo = if (LocalUseThumbnails.current) thumbnailUrl(post.photoUrl) else post.photoUrl
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() },
     ) {
         AsyncImage(
-            model = post.photoUrl,
+            model = photo,
             contentDescription = post.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier

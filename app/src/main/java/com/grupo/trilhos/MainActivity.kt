@@ -9,8 +9,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.grupo.trilhos.di.ServiceLocator
 import com.grupo.trilhos.navigation.TrilhosApp
+import com.grupo.trilhos.ui.components.LocalUseThumbnails
 import com.grupo.trilhos.ui.theme.TrilhosTheme
 
 class MainActivity : ComponentActivity() {
@@ -31,9 +36,14 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        val connectivity = ServiceLocator.connectivityObserver
         setContent {
+            // Rede medida (dados móveis) -> todas as listas passam a pedir miniaturas (ver PostCard)
+            val metered by connectivity.observeMetered().collectAsStateWithLifecycle(initialValue = connectivity.isMetered())
             TrilhosTheme {
-                TrilhosApp()
+                CompositionLocalProvider(LocalUseThumbnails provides metered) {
+                    TrilhosApp()
+                }
             }
         }
     }

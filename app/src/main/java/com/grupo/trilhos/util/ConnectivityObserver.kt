@@ -26,6 +26,21 @@ class ConnectivityObserver(context: Context) {
     /** true quando a ligação é "medida" (dados móveis) -> podemos pedir fotos em qualidade mais baixa. */
     fun isMetered(): Boolean = manager.isActiveNetworkMetered
 
+    /**
+     * Versão "em tempo real" do isMetered(): muda quando a pessoa passa de Wi-Fi para dados móveis e vice-versa.
+     * Usado para pedir miniaturas das fotos em vez do original.
+     */
+    fun observeMetered(): Flow<Boolean> = callbackFlow {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                trySend(!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+            }
+        }
+        trySend(isMetered())
+        manager.registerDefaultNetworkCallback(callback)
+        awaitClose { manager.unregisterNetworkCallback(callback) }
+    }.distinctUntilChanged()
+
     fun observe(): Flow<Boolean> = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { trySend(true) }
