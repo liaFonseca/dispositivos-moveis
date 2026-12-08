@@ -74,6 +74,13 @@ def me(user: CurrentUser = Depends(require_user), conn: sqlite3.Connection = Dep
         raise HTTPException(404, "Utilizador não encontrado")
     return found
 
+@app.get("/users/me/following")
+def get_my_following(
+        user: CurrentUser = Depends(require_user),
+        conn: sqlite3.Connection = Depends(get_db),
+):
+    return db.get_following_users(conn, user.id, user.id)
+
 
 @app.put("/users/me")
 def update_me(body: UpdateProfileRequest, user: CurrentUser = Depends(require_user),

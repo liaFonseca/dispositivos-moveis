@@ -96,3 +96,17 @@ def context(conn, user_id) -> dict:
         "following": following,
         "followers": followers,
     }
+
+def get_following_users(conn, user_id, viewer_id=None):
+    rows = conn.execute(
+        """
+        SELECT users.*
+        FROM users
+        INNER JOIN follows ON users.id = follows.followed_id
+        WHERE follows.follower_id = ?
+        ORDER BY users.username
+        """,
+        (user_id,),
+    ).fetchall()
+
+    return [to_dto(conn, row, viewer_id) for row in rows]

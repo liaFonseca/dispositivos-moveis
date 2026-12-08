@@ -53,6 +53,9 @@ interface UsersApi {
     @GET("users/me")
     suspend fun me(): UserDto
 
+    @GET("users/me/following")
+    suspend fun getFollowingUsers(): List<UserDto>
+
     @PUT("users/me")
     suspend fun updateProfile(@Body body: UpdateProfileRequest): UserDto
 

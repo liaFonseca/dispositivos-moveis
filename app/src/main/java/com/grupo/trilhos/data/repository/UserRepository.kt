@@ -72,8 +72,6 @@ class RemoteUserRepository(private val api: UsersApi) : UserRepository {
     override suspend fun unfollow(userId: String) { api.unfollow(userId) }
     override suspend fun updateProfile(description: String, interests: List<Category>): User =
         api.updateProfile(UpdateProfileRequest(description, interests.map { it.name })).toDomain()
-    override suspend fun getFollowingUsers(): List<User> {
-        // TODO (Pessoa A): disponibilizar um endpoint com todos os users que segue
-        return emptyList()
-    }
+    override suspend fun getFollowingUsers(): List<User> =
+        api.getFollowingUsers().map { it.toDomain() }
 }
