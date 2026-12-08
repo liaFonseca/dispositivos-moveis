@@ -7,10 +7,12 @@ import com.grupo.trilhos.data.repository.InteractionRepository
 import com.grupo.trilhos.data.repository.ListRepository
 import com.grupo.trilhos.data.repository.PostRepository
 import com.grupo.trilhos.data.repository.SocialRepository
+import com.grupo.trilhos.data.repository.UserRepository
 import com.grupo.trilhos.model.Comment
 import com.grupo.trilhos.model.FavoriteList
 import com.grupo.trilhos.model.MyInteraction
 import com.grupo.trilhos.model.Post
+import com.grupo.trilhos.model.User
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +23,7 @@ data class PostDetailUiState(
     val post: Post? = null,
     val comments: List<Comment> = emptyList(),
     val myLists: List<FavoriteList> = emptyList(),
+    val followingUsers: List<User> = emptyList(),
     /** Se eu já dei gosto / quantas estrelas dei (para pintar o coração e as estrelas). */
     val mine: MyInteraction = MyInteraction(),
     val isLoading: Boolean = true,
@@ -40,6 +43,7 @@ class PostDetailViewModel(
     private val interactionRepository: InteractionRepository,
     private val listRepository: ListRepository,
     private val socialRepository: SocialRepository,
+    private val userRepository: UserRepository,
 ) : ViewModel() {
 
     /** Vem da rota "post/{postId}" (Lab 4: passar só o id, não o objeto inteiro). */
@@ -144,4 +148,18 @@ class PostDetailViewModel(
     }
 
     private fun showMessage(text: String) = _uiState.update { it.copy(message = text) }
+
+    fun loadFollowingUsers() {
+        viewModelScope.launch {
+            runCatching {
+                userRepository.getFollowingUsers()
+            }.onSuccess { users ->
+                _uiState.update {
+                    it.copy(followingUsers = users)
+                }
+            }.onFailure {
+                showMessage("Não foi possível carregar os utilizadores")
+            }
+        }
+    }
 }

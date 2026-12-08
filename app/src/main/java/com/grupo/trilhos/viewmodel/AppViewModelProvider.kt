@@ -25,6 +25,7 @@ object AppViewModelProvider {
                 ServiceLocator.interactionRepository,
                 ServiceLocator.listRepository,
                 ServiceLocator.socialRepository,
+                ServiceLocator.userRepository,
             )
         }
         initializer { PublishViewModel(ServiceLocator.postRepository) }

@@ -28,6 +28,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,6 +58,7 @@ import com.grupo.trilhos.ui.components.LoadingBox
 import com.grupo.trilhos.ui.components.RatingBar
 import com.grupo.trilhos.viewmodel.AppViewModelProvider
 import com.grupo.trilhos.viewmodel.PostDetailViewModel
+import kotlinx.coroutines.selects.select
 
 /**
  * Detalhe de uma publicação.
@@ -197,7 +199,10 @@ fun PostDetailScreen(
                                     }
                                 }
                             }
-                            IconButton(onClick = { shareDialogOpen = true }) {
+                            IconButton(onClick = {
+                                shareDialogOpen = true
+                                viewModel.loadFollowingUsers()
+                            }) {
                                 Icon(Icons.Filled.Share, contentDescription = "Partilhar")
                             }
                         }
@@ -236,16 +241,32 @@ fun PostDetailScreen(
 
     if (shareDialogOpen) {
         // TODO (Pessoa C): trocar o campo de texto por uma lista de utilizadores que a pessoa segue
-        var toUserId by remember { mutableStateOf("") }
+        var selectedUserId by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { shareDialogOpen = false },
             title = { Text("Partilhar com…") },
-            text = {
-                OutlinedTextField(toUserId, { toUserId = it }, label = { Text("id do utilizador (ex.: u2)") })
-            },
+            text = { Column {
+                if (state.followingUsers.isEmpty()) Text("Ainda não segues nenhum utilizador.")
+                else {
+                    LazyColumn {
+                    items(state.followingUsers) {user ->
+                        Row(modifier = Modifier.fillMaxWidth().clickable{selectedUserId = user.id}.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton (selected = selectedUserId == user.id,
+                                        onClick = {selectedUserId = user.id })
+                            Column {
+                                Text(user.username)
+                                Text(user.description, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                }
+               } },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.share(toUserId.trim())
+                TextButton( enabled = selectedUserId.isNotBlank(),
+                    onClick = {
+                    viewModel.share(selectedUserId)
                     shareDialogOpen = false
                 }) { Text("Partilhar") }
             },

@@ -16,6 +16,7 @@ interface UserRepository {
     suspend fun follow(userId: String)
     suspend fun unfollow(userId: String)
     suspend fun updateProfile(description: String, interests: List<Category>): User
+    suspend fun getFollowingUsers(): List<User>
 }
 
 class FakeUserRepository(private val sessionManager: SessionManager) : UserRepository {
@@ -52,6 +53,16 @@ class FakeUserRepository(private val sessionManager: SessionManager) : UserRepos
         FakeData.users[index] = updated
         return updated
     }
+
+    override suspend fun getFollowingUsers(): List<User> {
+        delay(200)
+
+        val me = myId() ?: error("É preciso login")
+
+        val followingIds = FakeData.followsByUser[me] ?: emptySet()
+
+        return FakeData.users.filter { it.id in followingIds }
+    }
 }
 
 class RemoteUserRepository(private val api: UsersApi) : UserRepository {
@@ -61,4 +72,8 @@ class RemoteUserRepository(private val api: UsersApi) : UserRepository {
     override suspend fun unfollow(userId: String) { api.unfollow(userId) }
     override suspend fun updateProfile(description: String, interests: List<Category>): User =
         api.updateProfile(UpdateProfileRequest(description, interests.map { it.name })).toDomain()
+    override suspend fun getFollowingUsers(): List<User> {
+        // TODO (Pessoa A): disponibilizar um endpoint com todos os users que segue
+        return emptyList()
+    }
 }
