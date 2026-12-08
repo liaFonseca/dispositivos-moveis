@@ -25,6 +25,7 @@ class PublishWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (ServiceLocator.sessionManager.currentSession() == null) return Result.failure()
 
         var sent = 0
+        var lastPostId: String? = null
         var failed = false
         for (pending in queue.getAll()) {
             try {
@@ -32,6 +33,7 @@ class PublishWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 // Se o servidor guardou a sua própria cópia da foto, a nossa já não é precisa
                 queue.remove(pending, deletePhoto = post.photoUrl != pending.photoUri)
                 sent++
+                lastPostId = post.id
             } catch (e: IOException) {
                 return Result.retry()   // a rede caiu a meio: as que faltam ficam para a próxima tentativa
             } catch (e: HttpException) {
@@ -55,7 +57,8 @@ class PublishWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                     title = "Publicação enviada",
                     body = if (sent == 1) "A publicação que fizeste offline já está online."
                     else "As $sent publicações que fizeste offline já estão online.",
-                    postId = null,
+                    // Só uma enviada: tocar na notificação abre-a. Várias: abre só a app (feed).
+                    postId = if (sent == 1) lastPostId else null,
                     createdAt = System.currentTimeMillis(),
                 )
             )
