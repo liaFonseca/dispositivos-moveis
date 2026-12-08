@@ -93,6 +93,9 @@ interface PostsApi {
     @POST("posts")
     suspend fun createPost(@Body body: CreatePostRequest): PostDto
 
+    @POST("posts/by-ids")
+    suspend fun getPostsByIds(@Body body: Map<String, List<String>>): List<PostDto>
+
     @POST("posts/{id}/view")
     suspend fun registerView(@Path("id") id: String): Response<Unit>
 

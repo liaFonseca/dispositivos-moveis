@@ -36,10 +36,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.grupo.trilhos.model.FavoriteList
 import com.grupo.trilhos.ui.components.ErrorBanner
 import com.grupo.trilhos.ui.components.LoadingBox
 import com.grupo.trilhos.viewmodel.AppViewModelProvider
 import com.grupo.trilhos.viewmodel.DashboardViewModel
+import com.grupo.trilhos.viewmodel.ListsUiState
 import com.grupo.trilhos.viewmodel.ListsViewModel
 import com.grupo.trilhos.viewmodel.MessagesViewModel
 
@@ -124,9 +126,23 @@ fun ListsScreen(
     viewModel: ListsViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var newListName by remember { mutableStateOf("") }
 
-    BackScaffold("As minhas listas", onBack) { padding ->
+    val selectedList = state.selectedList
+
+    if (selectedList == null){
+        FavoriteLists(
+            state = state,
+            onBack = onBack,
+            onCreateList = viewModel::createList,
+            onListClick = viewModel::openList)
+    } else {
+        FavoriteListContent(
+            state = state,
+            onBack = viewModel::closeList
+        )
+    }
+
+    /*BackScaffold("As minhas listas", onBack) { padding ->
         LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(16.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -143,7 +159,92 @@ fun ListsScreen(
                 ListItem(
                     headlineContent = { Text(list.name) },
                     supportingContent = { Text("${list.postIds.size} publicações") },
+                    modifier = Modifier.clickable {
+                        viewModel.openList(list)
+                    }
                 )
+            }
+        }
+    }*/
+}
+
+@Composable
+private fun FavoriteLists(
+    state: ListsUiState,
+    onBack: () -> Unit,
+    onCreateList: (String) -> Unit,
+    onListClick: (FavoriteList) -> Unit
+) {
+    var newListName by remember { mutableStateOf("") }
+
+    BackScaffold("As minhas listas", onBack) { padding ->
+        LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(16.dp)) {
+            // Criar uma nova lista
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = newListName, onValueChange = { newListName = it },label = { Text("Nova lista") },modifier = Modifier.weight(1f))
+                    Button(onClick = {
+                        if (newListName.isNotBlank()){
+                            onCreateList(newListName)
+                            newListName = ""}
+                        },
+                        modifier = Modifier.padding(start = 8.dp)) { Text("Criar") } }
+            }
+            // Mensagem de erro
+            state.errorMessage?.let { error -> item { ErrorBanner(error) } }
+
+            // Carregamento
+            if (state.isLoading) { item { LoadingBox() } }
+
+            // Sem listas
+            if (!state.isLoading && state.lists.isEmpty()) {
+                item { Text("Ainda não tens listas de favoritos.") }
+            }
+
+            // Apresentar as listas
+            items(state.lists, key = { it.id }) { list ->
+                // TODO (Pessoa C): ao carregar, abrir um ecrã com as publicações desta lista
+                ListItem(
+                    headlineContent = { Text(list.name) },
+                    supportingContent = { Text("${list.postIds.size} publicações") },
+                    modifier = Modifier.clickable {
+                        onListClick(list)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteListContent(
+    state: ListsUiState,
+    onBack: () -> Unit
+) {
+    val selectedList = state.selectedList ?: return
+
+    BackScaffold(title = selectedList.name, onBack = onBack) { padding ->
+        when {
+            // A carregar publicações
+            state.isLoadingPosts -> {LoadingBox(Modifier.padding(padding))}
+            // Erro ao carregar
+            state.errorMessage != null -> {ErrorBanner(state.errorMessage,Modifier.padding(padding))}
+
+            // Lista vazia
+            state.selectedPosts.isEmpty() -> {
+                Text("Esta lista ainda não tem publicações.",
+                    Modifier.padding(padding))}
+            // Publicações carregadas
+            else -> {
+                LazyColumn(Modifier.padding(padding),contentPadding = PaddingValues(16.dp)) {
+                    items(state.selectedPosts,key = { it.id }
+                    ) { post ->
+                        ListItem(
+                            headlineContent = { Text(post.title) },
+                            supportingContent = { Text(post.description) }
+                        )
+                    }
+                }
             }
         }
     }

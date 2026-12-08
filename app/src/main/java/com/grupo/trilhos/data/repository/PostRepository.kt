@@ -33,6 +33,7 @@ interface PostRepository {
     suspend fun search(query: String, category: Category?, sort: SortOrder): List<Post>
     suspend fun getPost(id: String): Post?
     suspend fun getUserPosts(userId: String): List<Post>
+    suspend fun getPostsByIds(ids: List<String>): List<Post>
     suspend fun registerView(id: String)
     suspend fun publish(newPost: NewPost): Post
     suspend fun getStats(userId: String): PostStats
@@ -119,6 +120,13 @@ class FakePostRepository(private val sessionManager: SessionManager) : PostRepos
         mine.forEach { histogram[it.ratingAvg.toInt().coerceIn(0, 5)] += it.ratingCount }
         return PostStats(mine.size, mine.sumOf { it.views }, mine.sumOf { it.commentsCount }, mine.sumOf { it.likes }, histogram)
     }
+
+    override suspend fun getPostsByIds(ids: List<String>): List<Post> {
+        return ids.mapNotNull { id ->
+            FakeData.posts.firstOrNull { it.id == id }
+        }
+    }
+
 }
 
 /** Implementação real: offline-first com Room (Lab 6). */
@@ -178,4 +186,10 @@ class RemotePostRepository(
     }
 
     override suspend fun getStats(userId: String): PostStats = postsApi.getStats(userId).toDomain()
+
+    override suspend fun getPostsByIds(ids: List<String>): List<Post> {
+        if (ids.isEmpty()) return emptyList()
+
+        return postsApi.getPostsByIds(mapOf("post_ids" to ids)).map { it.toDomain() }
+    }
 }

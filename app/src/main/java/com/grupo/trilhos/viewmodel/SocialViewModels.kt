@@ -8,6 +8,7 @@ import com.grupo.trilhos.data.repository.PostRepository
 import com.grupo.trilhos.data.repository.SocialRepository
 import com.grupo.trilhos.model.FavoriteList
 import com.grupo.trilhos.model.Message
+import com.grupo.trilhos.model.Post
 import com.grupo.trilhos.model.PostStats
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,12 +51,16 @@ class DashboardViewModel(
 
 data class ListsUiState(
     val lists: List<FavoriteList> = emptyList(),
+    val selectedList: FavoriteList? = null,
+    val selectedPosts: List<Post> = emptyList(),
     val isLoading: Boolean = true,
+    val isLoadingPosts: Boolean = false,
     val errorMessage: String? = null,
 )
 
 /** Listas de favoritos. */
-class ListsViewModel(private val listRepository: ListRepository) : ViewModel() {
+class ListsViewModel(private val listRepository: ListRepository,
+                     private val postRepository: PostRepository) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ListsUiState())
     val uiState: StateFlow<ListsUiState> = _uiState.asStateFlow()
@@ -79,6 +84,37 @@ class ListsViewModel(private val listRepository: ListRepository) : ViewModel() {
         viewModelScope.launch {
             runCatching { listRepository.createList(name.trim()) }
             load()
+        }
+    }
+
+    fun openList(list: FavoriteList){
+        _uiState.update{ it.copy(selectedList = list, selectedPosts = emptyList(), isLoadingPosts = true, errorMessage = null)}
+
+        viewModelScope.launch{
+            try{
+                val postIds = listRepository.getPostIdsFromList(list.id)
+                val posts = postRepository.getPostsByIds(postIds)
+
+                _uiState.update { it.copy(
+                        selectedPosts = posts,
+                        isLoadingPosts = false
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update{it.copy(isLoadingPosts = false,
+                    errorMessage = "Não foi possivel carregar as publicações desta lista")}
+            }
+        }
+    }
+
+    fun closeList() {
+        _uiState.update {
+            it.copy(
+                selectedList = null,
+                selectedPosts = emptyList(),
+                isLoadingPosts = false,
+                errorMessage = null
+            )
         }
     }
 }

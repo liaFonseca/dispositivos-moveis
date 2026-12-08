@@ -166,3 +166,27 @@ def stats(conn, author_id) -> dict:
         "total_likes": sum(r["likes"] for r in rows),
         "rating_histogram": histogram,
     }
+
+def get_posts_by_ids(conn, post_ids):
+    if not post_ids:
+        return []
+
+    placeholders = ",".join("?" for _ in post_ids)
+
+    rows = conn.execute(
+        f"""
+        SELECT *
+        FROM posts
+        WHERE id IN ({placeholders})
+        """,
+        post_ids,
+    ).fetchall()
+
+    posts_by_id = {row["id"]: to_dto(row) for row in rows}
+
+    # Preserva a ordem dos IDs recebidos
+    return [
+        posts_by_id[post_id]
+        for post_id in post_ids
+        if post_id in posts_by_id
+    ]

@@ -14,6 +14,7 @@ interface ListRepository {
     suspend fun createList(name: String): FavoriteList
     suspend fun addToList(listId: String, postId: String)
     suspend fun removeFromList(listId: String, postId: String)
+    suspend fun getPostIdsFromList(listId: String): List<String>
 }
 
 class FakeListRepository : ListRepository {
@@ -39,6 +40,15 @@ class FakeListRepository : ListRepository {
         val i = FakeData.lists.indexOfFirst { it.id == listId }
         if (i >= 0) FakeData.lists[i] = FakeData.lists[i].copy(postIds = FakeData.lists[i].postIds - postId)
     }
+
+    override suspend fun getPostIdsFromList(listId: String): List<String> {
+        delay(200)
+
+        val list = FakeData.lists.firstOrNull { it.id == listId }
+            ?: return emptyList()
+
+        return FakeData.lists.firstOrNull { it.id == listId }?.postIds ?: emptyList()
+    }
 }
 
 class RemoteListRepository(private val api: ListsApi) : ListRepository {
@@ -46,4 +56,7 @@ class RemoteListRepository(private val api: ListsApi) : ListRepository {
     override suspend fun createList(name: String): FavoriteList = api.createList(CreateListRequest(name)).toDomain()
     override suspend fun addToList(listId: String, postId: String) { api.addToList(listId, AddToListRequest(postId)) }
     override suspend fun removeFromList(listId: String, postId: String) { api.removeFromList(listId, postId) }
+    override suspend fun getPostIdsFromList(listId: String): List<String> {
+        return getMyLists().firstOrNull { it.id == listId }?.postIds ?: emptyList()
+    }
 }

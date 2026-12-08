@@ -48,6 +48,8 @@ class InteractionSummary(BaseModel):
     rating_count: int
     rating_histogram: List[int]
 
+class PostsByIdsRequest(BaseModel):
+    post_ids: List[str]
 
 # ---------- Feed e pesquisa (abertos a visitantes) ----------
 # NOTA: as rotas fixas (/posts/feed, /posts/by-user, /posts/stats) vêm ANTES de /posts/{post_id}.
@@ -70,6 +72,10 @@ def search_posts(q: Optional[str] = None, category: Optional[str] = None, sort: 
                  conn: sqlite3.Connection = Depends(get_db)):
     return db.list_posts(conn, query=q, category=category, sort=sort)
 
+@app.post("/posts/by-ids")
+def posts_by_ids(body: PostsByIdsRequest,
+                 conn: sqlite3.Connection = Depends(get_db)):
+    return db.get_posts_by_ids(conn, body.post_ids)
 
 @app.get("/posts/by-user/{user_id}")
 def posts_by_user(user_id: str, conn: sqlite3.Connection = Depends(get_db)):
