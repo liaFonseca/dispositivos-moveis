@@ -111,7 +111,7 @@ fun PublishScreen(
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Nova publicação") })
-        if (state.isOffline) OfflineBanner("Estás offline: podes preencher, mas só dá para publicar com Internet.")
+        if (state.isOffline) OfflineBanner("Estás offline: a publicação fica guardada e é enviada quando houver rede.")
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
@@ -208,13 +208,13 @@ fun PublishScreen(
             state.errorMessage?.let { ErrorBanner(it) }
             Button(
                 onClick = viewModel::publish,
-                enabled = !state.isPublishing && !state.isOffline,
+                enabled = !state.isPublishing,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     when {
                         state.isPublishing -> "A publicar…"
-                        state.isOffline -> "Sem Internet"
+                        state.isOffline -> "Guardar e publicar quando houver rede"
                         else -> "Publicar"
                     }
                 )

@@ -3,6 +3,7 @@ package com.grupo.trilhos.di
 import android.content.Context
 import com.grupo.trilhos.BuildConfig
 import com.grupo.trilhos.data.local.AppDatabase
+import com.grupo.trilhos.data.local.PendingPostQueue
 import com.grupo.trilhos.data.local.SessionManager
 import com.grupo.trilhos.data.remote.RetrofitInstance
 import com.grupo.trilhos.data.repository.AuthRepository
@@ -53,6 +54,9 @@ object ServiceLocator {
 
     /** Estado da rede, partilhado pelos ecrãs que se adaptam à falta de Internet (feed, publicar). */
     val connectivityObserver by lazy { ConnectivityObserver(appContext) }
+
+    /** Publicações feitas offline, enviadas pelo PublishWorker quando houver rede (Pessoa B). */
+    val pendingPostQueue by lazy { PendingPostQueue(appContext, database.pendingPostDao()) }
 
     private val retrofit by lazy { RetrofitInstance(tokenProvider = { sessionManager.currentToken }) }
 

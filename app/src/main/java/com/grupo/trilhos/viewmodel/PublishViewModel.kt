@@ -2,6 +2,7 @@ package com.grupo.trilhos.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.grupo.trilhos.data.local.PendingPostQueue
 import com.grupo.trilhos.data.repository.PostRepository
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.ContentType
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 data class PublishUiState(
     val title: String = "",
@@ -34,7 +36,7 @@ data class PublishUiState(
     val isPublishing: Boolean = false,
     val published: Boolean = false,
     val errorMessage: String? = null,
-    /** Sem Internet o botão Publicar fica desativado (o envio precisa do servidor). */
+    /** Sem Internet a publicação vai para a fila (PendingPostQueue) em vez de ir logo para o servidor. */
     val isOffline: Boolean = false,
 ) {
     /** Distância em metros, ou null se o campo estiver vazio/inválido. Aceita "8,2" e "8.2". */
@@ -59,6 +61,7 @@ data class PublishUiState(
  */
 class PublishViewModel(
     private val postRepository: PostRepository,
+    private val pendingPostQueue: PendingPostQueue,
     isOnline: Flow<Boolean>,
 ) : ViewModel() {
 
@@ -94,7 +97,6 @@ class PublishViewModel(
     fun publish() {
         val s = _uiState.value
         val error = when {
-            s.isOffline -> "Estás offline. Liga-te à Internet para publicar."
             s.title.isBlank() -> "Dá um título à publicação"
             s.photoUri == null -> "Tira ou escolhe uma foto"
             s.type.isActivity && s.distanceMeters == null -> "Indica a distância em km (ex.: 8,2)"
@@ -107,28 +109,36 @@ class PublishViewModel(
             _uiState.update { it.copy(errorMessage = error) }
             return
         }
+        val newPost = NewPost(
+            title = s.title.trim(),
+            description = s.description.trim(),
+            category = s.category,
+            type = s.type,
+            localPhotoUri = s.photoUri,
+            latitude = s.latitude,
+            longitude = s.longitude,
+            locationName = s.locationName,
+            // Só guarda distância/tempo se for caminhada ou corrida
+            distanceMeters = if (s.type.isActivity) s.distanceMeters else null,
+            durationSeconds = if (s.type.isActivity) s.durationSeconds else null,
+        )
         viewModelScope.launch {
             _uiState.update { it.copy(isPublishing = true, errorMessage = null) }
             try {
-                postRepository.publish(
-                    NewPost(
-                        title = s.title.trim(),
-                        description = s.description.trim(),
-                        category = s.category,
-                        type = s.type,
-                        localPhotoUri = s.photoUri,
-                        latitude = s.latitude,
-                        longitude = s.longitude,
-                        locationName = s.locationName,
-                        // Só guarda distância/tempo se for caminhada ou corrida
-                        distanceMeters = if (s.type.isActivity) s.distanceMeters else null,
-                        durationSeconds = if (s.type.isActivity) s.durationSeconds else null,
-                    )
-                )
+                if (s.isOffline) {
+                    // Sem rede: fica na fila e o WorkManager envia quando a rede voltar
+                    pendingPostQueue.add(newPost)
+                } else {
+                    try {
+                        postRepository.publish(newPost)
+                    } catch (e: IOException) {
+                        // Havia rede mas a ligação falhou a meio (ex.: servidor inacessível): também vai para a fila
+                        pendingPostQueue.add(newPost)
+                    }
+                }
                 // Limpa o formulário mas mantém o estado da rede que já sabíamos
                 _uiState.value = PublishUiState(published = true, isOffline = _uiState.value.isOffline)
             } catch (e: Exception) {
-                // TODO (opcional): sem rede, guardar numa fila e enviar depois com um OneTimeWorkRequest
                 _uiState.update { it.copy(isPublishing = false, errorMessage = "Não foi possível publicar: ${e.message}") }
             }
         }

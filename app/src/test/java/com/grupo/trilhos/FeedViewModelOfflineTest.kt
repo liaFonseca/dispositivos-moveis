@@ -49,7 +49,7 @@ class FeedViewModelOfflineTest {
     fun semRede_mostraOfflineENaoVaiAoServidor() {
         val repo = CountingPostRepository()
         val network = MutableStateFlow(false)
-        val viewModel = FeedViewModel(repo, network)
+        val viewModel = FeedViewModel(repo, network, flowOf(0))
         val callsAtStart = repo.refreshCalls
 
         assertTrue(viewModel.uiState.value.isOffline)
@@ -61,7 +61,7 @@ class FeedViewModelOfflineTest {
     fun quandoARedeVolta_atualizaSozinho() {
         val repo = CountingPostRepository()
         val network = MutableStateFlow(false)
-        val viewModel = FeedViewModel(repo, network)
+        val viewModel = FeedViewModel(repo, network, flowOf(0))
         val callsWhileOffline = repo.refreshCalls
 
         network.value = true

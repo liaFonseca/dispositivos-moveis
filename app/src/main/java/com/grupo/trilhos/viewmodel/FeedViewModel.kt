@@ -22,6 +22,8 @@ data class FeedUiState(
     val errorMessage: String? = null,
     /** true quando não há Internet: mostra o aviso e o feed fica com o que está na cache (Room). */
     val isOffline: Boolean = false,
+    /** Publicações feitas sem rede que ainda estão na fila à espera de envio. */
+    val pendingCount: Int = 0,
 )
 
 /**
@@ -33,6 +35,7 @@ data class FeedUiState(
 class FeedViewModel(
     private val postRepository: PostRepository,
     isOnline: Flow<Boolean>,
+    pendingCount: Flow<Int>,
 ) : ViewModel() {
 
     /** Vem da cache local: continua visível mesmo sem rede (Lab 6). */
@@ -51,6 +54,9 @@ class FeedViewModel(
                 // A rede voltou: atualiza sozinho, sem a pessoa ter de puxar a lista
                 if (online && wasOffline) refresh()
             }
+        }
+        viewModelScope.launch {
+            pendingCount.collect { count -> _uiState.update { it.copy(pendingCount = count) } }
         }
     }
 
