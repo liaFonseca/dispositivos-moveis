@@ -7,6 +7,7 @@ import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.ContentType
 import com.grupo.trilhos.model.NewPost
 import com.grupo.trilhos.util.Formatters
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,8 @@ data class PublishUiState(
     val isPublishing: Boolean = false,
     val published: Boolean = false,
     val errorMessage: String? = null,
+    /** Sem Internet o botão Publicar fica desativado (o envio precisa do servidor). */
+    val isOffline: Boolean = false,
 ) {
     /** Distância em metros, ou null se o campo estiver vazio/inválido. Aceita "8,2" e "8.2". */
     val distanceMeters: Double?
@@ -54,10 +57,20 @@ data class PublishUiState(
  * Formulário de publicação: foto (câmara ou galeria), GPS e, para caminhadas/corridas,
  * distância + tempo (o pace é calculado). Dono: Pessoa B.
  */
-class PublishViewModel(private val postRepository: PostRepository) : ViewModel() {
+class PublishViewModel(
+    private val postRepository: PostRepository,
+    isOnline: Flow<Boolean>,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PublishUiState())
     val uiState: StateFlow<PublishUiState> = _uiState.asStateFlow()
+
+    init {
+        // Acompanha a rede enquanto o ecrã está aberto (o formulário mantém-se preenchido)
+        viewModelScope.launch {
+            isOnline.collect { online -> _uiState.update { it.copy(isOffline = !online) } }
+        }
+    }
 
     fun onTitleChange(value: String) = _uiState.update { it.copy(title = value) }
     fun onDescriptionChange(value: String) = _uiState.update { it.copy(description = value) }
@@ -81,6 +94,7 @@ class PublishViewModel(private val postRepository: PostRepository) : ViewModel()
     fun publish() {
         val s = _uiState.value
         val error = when {
+            s.isOffline -> "Estás offline. Liga-te à Internet para publicar."
             s.title.isBlank() -> "Dá um título à publicação"
             s.photoUri == null -> "Tira ou escolhe uma foto"
             s.type.isActivity && s.distanceMeters == null -> "Indica a distância em km (ex.: 8,2)"
@@ -111,7 +125,8 @@ class PublishViewModel(private val postRepository: PostRepository) : ViewModel()
                         durationSeconds = if (s.type.isActivity) s.durationSeconds else null,
                     )
                 )
-                _uiState.value = PublishUiState(published = true)
+                // Limpa o formulário mas mantém o estado da rede que já sabíamos
+                _uiState.value = PublishUiState(published = true, isOffline = _uiState.value.isOffline)
             } catch (e: Exception) {
                 // TODO (opcional): sem rede, guardar numa fila e enviar depois com um OneTimeWorkRequest
                 _uiState.update { it.copy(isPublishing = false, errorMessage = "Não foi possível publicar: ${e.message}") }

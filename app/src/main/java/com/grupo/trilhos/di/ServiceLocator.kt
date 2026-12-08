@@ -23,6 +23,7 @@ import com.grupo.trilhos.data.repository.RemoteSocialRepository
 import com.grupo.trilhos.data.repository.RemoteUserRepository
 import com.grupo.trilhos.data.repository.SocialRepository
 import com.grupo.trilhos.data.repository.UserRepository
+import com.grupo.trilhos.util.ConnectivityObserver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +50,9 @@ object ServiceLocator {
     val sessionManager by lazy { SessionManager(appContext, applicationScope) }
 
     private val database by lazy { AppDatabase.getInstance(appContext) }
+
+    /** Estado da rede, partilhado pelos ecrãs que se adaptam à falta de Internet (feed, publicar). */
+    val connectivityObserver by lazy { ConnectivityObserver(appContext) }
 
     private val retrofit by lazy { RetrofitInstance(tokenProvider = { sessionManager.currentToken }) }
 

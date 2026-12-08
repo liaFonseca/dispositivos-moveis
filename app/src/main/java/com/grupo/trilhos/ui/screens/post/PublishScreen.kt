@@ -51,6 +51,7 @@ import com.grupo.trilhos.media.PhotoUriFactory
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.ContentType
 import com.grupo.trilhos.ui.components.ErrorBanner
+import com.grupo.trilhos.ui.components.OfflineBanner
 import com.grupo.trilhos.util.Formatters
 import com.grupo.trilhos.viewmodel.AppViewModelProvider
 import com.grupo.trilhos.viewmodel.PublishViewModel
@@ -110,6 +111,7 @@ fun PublishScreen(
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Nova publicação") })
+        if (state.isOffline) OfflineBanner("Estás offline: podes preencher, mas só dá para publicar com Internet.")
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
@@ -206,9 +208,17 @@ fun PublishScreen(
             state.errorMessage?.let { ErrorBanner(it) }
             Button(
                 onClick = viewModel::publish,
-                enabled = !state.isPublishing,
+                enabled = !state.isPublishing && !state.isOffline,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (state.isPublishing) "A publicar…" else "Publicar") }
+            ) {
+                Text(
+                    when {
+                        state.isPublishing -> "A publicar…"
+                        state.isOffline -> "Sem Internet"
+                        else -> "Publicar"
+                    }
+                )
+            }
         }
     }
 }

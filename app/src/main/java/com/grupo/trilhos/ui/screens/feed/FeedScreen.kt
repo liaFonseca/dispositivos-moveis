@@ -27,6 +27,7 @@ import com.grupo.trilhos.R
 import com.grupo.trilhos.model.Session
 import com.grupo.trilhos.ui.components.CategoryFilterRow
 import com.grupo.trilhos.ui.components.ErrorBanner
+import com.grupo.trilhos.ui.components.OfflineBanner
 import com.grupo.trilhos.ui.components.PostCard
 import com.grupo.trilhos.ui.components.SortMenu
 import com.grupo.trilhos.viewmodel.AppViewModelProvider
@@ -54,7 +55,9 @@ fun FeedScreen(
             },
         )
         CategoryFilterRow(selected = state.category, onSelect = viewModel::setCategory)
-        state.errorMessage?.let { ErrorBanner(it) }
+        // Sem rede mostra o aviso de offline (em vez do erro genérico); o feed continua a vir da cache
+        if (state.isOffline) OfflineBanner("Estás offline — a mostrar conteúdos guardados")
+        else state.errorMessage?.let { ErrorBanner(it) }
 
         // Puxar a lista para baixo também atualiza (além do botão ↻)
         PullToRefreshBox(

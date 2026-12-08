@@ -29,7 +29,9 @@ class ConnectivityObserver(context: Context) {
     fun observe(): Flow<Boolean> = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { trySend(true) }
-            override fun onLost(network: Network) { trySend(isOnlineNow()) }
+            // Perdeu-se a rede principal. Não perguntamos isOnlineNow() aqui porque o Android ainda pode
+            // devolver a rede que acabou de cair; se houver outra, o onAvailable volta a mandar true.
+            override fun onLost(network: Network) { trySend(false) }
         }
         trySend(isOnlineNow())
         manager.registerDefaultNetworkCallback(callback)
