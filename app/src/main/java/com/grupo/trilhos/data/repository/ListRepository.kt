@@ -44,9 +44,6 @@ class FakeListRepository : ListRepository {
     override suspend fun getPostIdsFromList(listId: String): List<String> {
         delay(200)
 
-        val list = FakeData.lists.firstOrNull { it.id == listId }
-            ?: return emptyList()
-
         return FakeData.lists.firstOrNull { it.id == listId }?.postIds ?: emptyList()
     }
 }
