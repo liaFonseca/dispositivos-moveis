@@ -40,9 +40,10 @@ class NotificationHelper(private val context: Context) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
 
-        // Tocar na notificação abre a app (TODO Pessoa C: abrir diretamente o post com EXTRA_POST_ID)
+        // Tocar na notificação abre a publicação: o MainActivity lê EXTRA_POST_ID (onCreate / onNewIntent).
+        // SINGLE_TOP: se a app já estiver aberta, reaproveita o ecrã (onNewIntent) em vez de o recriar.
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             notification.postId?.let { putExtra(EXTRA_POST_ID, it) }
         }
         val pendingIntent = PendingIntent.getActivity(

@@ -16,7 +16,13 @@ object AppViewModelProvider {
     val Factory: ViewModelProvider.Factory = viewModelFactory {
         initializer { SessionViewModel(ServiceLocator.authRepository) }
         initializer { AuthViewModel(ServiceLocator.authRepository) }
-        initializer { FeedViewModel(ServiceLocator.postRepository) }
+        initializer {
+            FeedViewModel(
+                ServiceLocator.postRepository,
+                ServiceLocator.connectivityObserver.observe(),
+                ServiceLocator.pendingPostQueue.pendingCount,
+            )
+        }
         initializer { ExploreViewModel(ServiceLocator.postRepository, ServiceLocator.userRepository) }
         initializer {
             PostDetailViewModel(
@@ -27,7 +33,13 @@ object AppViewModelProvider {
                 ServiceLocator.socialRepository,
             )
         }
-        initializer { PublishViewModel(ServiceLocator.postRepository) }
+        initializer {
+            PublishViewModel(
+                ServiceLocator.postRepository,
+                ServiceLocator.pendingPostQueue,
+                ServiceLocator.connectivityObserver.observe(),
+            )
+        }
         initializer {
             ProfileViewModel(
                 createSavedStateHandle(),

@@ -21,6 +21,15 @@ import com.grupo.trilhos.model.User
 // Conversões DTO (rede) -> modelo de domínio (Lab 6, Part 5).
 
 /**
+ * URL da miniatura (400px) de uma foto do media-service: o mesmo caminho com "?size=thumb".
+ * Fotos de fora (picsum) ou ainda locais (content://) não têm miniatura e ficam iguais.
+ */
+fun thumbnailUrl(url: String?): String? {
+    if (url == null || !url.contains("/media/files/")) return url
+    return url + (if ('?' in url) "&" else "?") + "size=thumb"
+}
+
+/**
  * As fotos do media-service vêm como caminho relativo ("/media/files/x.jpg").
  * Juntamos o BASE_URL desta app, por isso a mesma foto funciona no emulador (10.0.2.2),
  * com cabo (localhost) ou por Wi-Fi (IP do PC). Também corrige fotos antigas gravadas com outro endereço.

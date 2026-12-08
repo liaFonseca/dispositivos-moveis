@@ -1,5 +1,6 @@
 package com.grupo.trilhos.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.grupo.trilhos.data.remote.thumbnailUrl
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.Post
 import com.grupo.trilhos.model.SortOrder
@@ -60,16 +64,24 @@ fun activitySummary(post: Post): String? {
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
+/**
+ * true quando a rede é medida (dados móveis): as listas pedem miniaturas em vez das fotos originais.
+ * É definido uma vez no MainActivity e chega a todos os PostCard sem passar por cada ecrã/ViewModel.
+ */
+val LocalUseThumbnails = compositionLocalOf { false }
+
 /** Cartão de uma publicação no feed / pesquisa / perfil. Stateless: recebe dados e reporta cliques (Lab 3). */
 @Composable
 fun PostCard(post: Post, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // Em dados móveis basta a miniatura: o cartão é pequeno e poupa MB. O detalhe mostra sempre o original.
+    val photo = if (LocalUseThumbnails.current) thumbnailUrl(post.photoUrl) else post.photoUrl
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() },
     ) {
         AsyncImage(
-            model = post.photoUrl,
+            model = photo,
             contentDescription = post.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -170,6 +182,22 @@ fun ErrorBanner(message: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
     )
+}
+
+/** Faixa "Estás offline" (feed, publicar…). Usa as cores de erro do tema para se destacar. */
+@Composable
+fun OfflineBanner(message: String = "Estás offline", modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+        Text(message, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 /** Mostrado aos visitantes quando tentam usar algo que precisa de login. */

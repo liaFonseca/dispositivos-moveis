@@ -13,6 +13,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,15 +50,30 @@ private val bottomItems = listOf(
     BottomItem(Routes.MY_PROFILE, Routes.PROFILE, "Perfil", Icons.Filled.Person),
 )
 
-/** Raiz da UI: barra inferior + NavHost com todos os ecrãs (Lab 4). */
+/**
+ * Raiz da UI: barra inferior + NavHost com todos os ecrãs (Lab 4).
+ * [openPostId]: publicação a abrir porque se tocou numa notificação (vem do MainActivity).
+ */
 @Composable
-fun TrilhosApp(navController: NavHostController = rememberNavController()) {
+fun TrilhosApp(
+    navController: NavHostController = rememberNavController(),
+    openPostId: String? = null,
+    onPostOpened: () -> Unit = {},
+) {
     val sessionViewModel: SessionViewModel = viewModel(factory = AppViewModelProvider.Factory)
     val session by sessionViewModel.session.collectAsStateWithLifecycle()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentPattern = backStackEntry?.destination?.route
     val showBottomBar = bottomItems.any { it.pattern == currentPattern }
+
+    // Tocou-se numa notificação: abre o detalhe por cima do ecrã atual (o "voltar" regressa onde estava)
+    LaunchedEffect(openPostId) {
+        if (openPostId != null) {
+            navController.navigate(Routes.postDetail(openPostId))
+            onPostOpened()   // limpa, para não reabrir ao recompor
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),   // cada ecrã trata das suas margens (TopAppBar)
