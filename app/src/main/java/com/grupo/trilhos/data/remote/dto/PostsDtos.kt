@@ -29,6 +29,12 @@ data class PostDto(
 )
 
 @Serializable
+data class PostsByIdsRequest(
+    @SerialName("post_ids")
+    val postIds: List<String>
+)
+
+@Serializable
 data class CreatePostRequest(
     val title: String,
     val description: String,

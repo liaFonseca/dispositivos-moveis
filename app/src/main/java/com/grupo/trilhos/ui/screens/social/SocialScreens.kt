@@ -384,6 +384,8 @@ fun MessagesScreen(
     viewModel: MessagesViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    
     BackScaffold("Mensagens", onBack) { padding ->
         if (state.isLoading) {
             LoadingBox(Modifier.padding(padding))

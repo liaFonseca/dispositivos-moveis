@@ -10,6 +10,7 @@ import com.grupo.trilhos.data.local.toEntity
 import com.grupo.trilhos.data.remote.api.MediaApi
 import com.grupo.trilhos.data.remote.api.PostsApi
 import com.grupo.trilhos.data.remote.dto.CreatePostRequest
+import com.grupo.trilhos.data.remote.dto.PostsByIdsRequest
 import com.grupo.trilhos.data.remote.toDomain
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.NewPost
@@ -190,6 +191,6 @@ class RemotePostRepository(
     override suspend fun getPostsByIds(ids: List<String>): List<Post> {
         if (ids.isEmpty()) return emptyList()
 
-        return postsApi.getPostsByIds(mapOf("post_ids" to ids)).map { it.toDomain() }
+        return postsApi.getPostsByIds(PostsByIdsRequest(postIds =  ids)).map { it.toDomain() }
     }
 }

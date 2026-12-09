@@ -13,6 +13,7 @@ import com.grupo.trilhos.data.remote.dto.MessageDto
 import com.grupo.trilhos.data.remote.dto.MyInteractionDto
 import com.grupo.trilhos.data.remote.dto.NotificationDto
 import com.grupo.trilhos.data.remote.dto.PostDto
+import com.grupo.trilhos.data.remote.dto.PostsByIdsRequest
 import com.grupo.trilhos.data.remote.dto.RatingRequest
 import com.grupo.trilhos.data.remote.dto.RegisterRequest
 import com.grupo.trilhos.data.remote.dto.SendMessageRequest
@@ -94,7 +95,7 @@ interface PostsApi {
     suspend fun createPost(@Body body: CreatePostRequest): PostDto
 
     @POST("posts/by-ids")
-    suspend fun getPostsByIds(@Body body: Map<String, List<String>>): List<PostDto>
+    suspend fun getPostsByIds(@Body body: PostsByIdsRequest): List<PostDto>
 
     @POST("posts/{id}/view")
     suspend fun registerView(@Path("id") id: String): Response<Unit>

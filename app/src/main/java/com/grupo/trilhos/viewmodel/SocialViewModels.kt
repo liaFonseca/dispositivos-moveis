@@ -162,10 +162,9 @@ class MessagesViewModel(private val socialRepository: SocialRepository) : ViewMo
 
     private val _uiState = MutableStateFlow(MessagesUiState())
     val uiState: StateFlow<MessagesUiState> = _uiState.asStateFlow()
+    //val currentUserId: String?get() = sessionManager.currentSession()?.userId
 
-    init {
-        load()
-    }
+    init { load() }
 
     fun load() {
         viewModelScope.launch {
