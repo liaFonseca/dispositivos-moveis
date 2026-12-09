@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -27,6 +28,7 @@ import com.grupo.trilhos.R
 import com.grupo.trilhos.model.Session
 import com.grupo.trilhos.ui.components.CategoryFilterRow
 import com.grupo.trilhos.ui.components.ErrorBanner
+import com.grupo.trilhos.ui.components.OfflineBanner
 import com.grupo.trilhos.ui.components.PostCard
 import com.grupo.trilhos.ui.components.SortMenu
 import com.grupo.trilhos.viewmodel.AppViewModelProvider
@@ -54,7 +56,19 @@ fun FeedScreen(
             },
         )
         CategoryFilterRow(selected = state.category, onSelect = viewModel::setCategory)
-        state.errorMessage?.let { ErrorBanner(it) }
+        // Sem rede mostra o aviso de offline (em vez do erro genérico); o feed continua a vir da cache
+        if (state.isOffline) OfflineBanner("Estás offline — a mostrar conteúdos guardados")
+        else state.errorMessage?.let { ErrorBanner(it) }
+        // Publicações feitas offline que o PublishWorker ainda não enviou
+        if (state.pendingCount > 0) {
+            Text(
+                if (state.pendingCount == 1) "1 publicação à espera de rede para ser enviada"
+                else "${state.pendingCount} publicações à espera de rede para serem enviadas",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
 
         // Puxar a lista para baixo também atualiza (além do botão ↻)
         PullToRefreshBox(
