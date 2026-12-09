@@ -15,6 +15,7 @@ interface ListRepository {
     suspend fun addToList(listId: String, postId: String)
     suspend fun removeFromList(listId: String, postId: String)
     suspend fun getPostIdsFromList(listId: String): List<String>
+    suspend fun deleteList(listId: String)
 }
 
 class FakeListRepository : ListRepository {
@@ -46,6 +47,9 @@ class FakeListRepository : ListRepository {
 
         return FakeData.lists.firstOrNull { it.id == listId }?.postIds ?: emptyList()
     }
+    override suspend fun deleteList(listId: String) {
+        FakeData.lists.removeAll { it.id == listId }
+    }
 }
 
 class RemoteListRepository(private val api: ListsApi) : ListRepository {
@@ -56,4 +60,5 @@ class RemoteListRepository(private val api: ListsApi) : ListRepository {
     override suspend fun getPostIdsFromList(listId: String): List<String> {
         return getMyLists().firstOrNull { it.id == listId }?.postIds ?: emptyList()
     }
+    override suspend fun deleteList(listId: String) { api.deleteList(listId) }
 }

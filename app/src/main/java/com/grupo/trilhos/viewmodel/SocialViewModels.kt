@@ -117,6 +117,38 @@ class ListsViewModel(private val listRepository: ListRepository,
             )
         }
     }
+
+    fun deleteList(listId: String) {
+        viewModelScope.launch {
+            try {
+                listRepository.deleteList(listId)
+                load()
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = "Não foi possível eliminar a lista")
+                }
+            }
+        }
+    }
+
+    fun removePostFromList(listId: String, postId: String) {
+        viewModelScope.launch {
+            try {
+                listRepository.removeFromList(listId, postId)
+
+                val postIds = listRepository.getPostIdsFromList(listId)
+                val posts = postRepository.getPostsByIds(postIds)
+
+                _uiState.update {
+                    it.copy(selectedPosts = posts)
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = "Não foi possível remover a publicação")
+                }
+            }
+        }
+    }
 }
 
 data class MessagesUiState(

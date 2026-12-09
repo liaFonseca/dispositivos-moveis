@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledIconButton
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.grupo.trilhos.model.FavoriteList
+import com.grupo.trilhos.model.Post
 import com.grupo.trilhos.ui.components.ErrorBanner
 import com.grupo.trilhos.ui.components.LoadingBox
 import com.grupo.trilhos.viewmodel.AppViewModelProvider
@@ -138,12 +140,15 @@ fun ListsScreen(
             state = state,
             onBack = onBack,
             onCreateList = viewModel::createList,
-            onListClick = viewModel::openList)
+            onListClick = viewModel::openList,
+            onDeleteList = viewModel::deleteList,
+        )
     } else {
         FavoriteListContent(
             state = state,
             onBack = viewModel::closeList,
-            onPostClick = onPostClick
+            onPostClick = onPostClick,
+            onRemovePost = viewModel::removePostFromList
         )
     }
 }
@@ -153,9 +158,12 @@ private fun FavoriteLists(
     state: ListsUiState,
     onBack: () -> Unit,
     onCreateList: (String) -> Unit,
-    onListClick: (FavoriteList) -> Unit
+    onListClick: (FavoriteList) -> Unit,
+    onDeleteList: (String) -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var listToDelete by remember { mutableStateOf<FavoriteList?>(null) }
 
     BackScaffold("As minhas listas", onBack) { padding ->
         Column(Modifier.padding(padding)) {
@@ -174,7 +182,14 @@ private fun FavoriteLists(
                                 ListItem(
                                     headlineContent = { Text(list.name) },
                                     supportingContent = { Text("${list.postIds.size} publicações") },
-                                    modifier = Modifier.clickable { onListClick(list) }
+                                    modifier = Modifier.clickable { onListClick(list) },
+                                    trailingContent = {
+                                        IconButton(onClick = {
+                                                listToDelete = list
+                                                showDeleteDialog = true
+                                            }
+                                        ) {Icon(imageVector = Icons.Default.Delete, contentDescription = "Eliminar lista")}
+                                    }
                                 )
                             }
                         }
@@ -189,6 +204,17 @@ private fun FavoriteLists(
     if (showCreateDialog) {
         CreateListDialog(onDismiss = { showCreateDialog = false },
                         onCreate = { name -> onCreateList(name); showCreateDialog = false })
+    }
+
+    if (showDeleteDialog && listToDelete != null) {
+        DeleteListDialog(
+            listName = listToDelete!!.name,
+            onDismiss = {showDeleteDialog = false; listToDelete = null},
+            onConfirm = {listToDelete?.let { list -> onDeleteList(list.id)}
+                showDeleteDialog = false
+                listToDelete = null
+            }
+        )
     }
 }
 
@@ -235,9 +261,11 @@ private fun CreateListDialog(
 private fun FavoriteListContent(
     state: ListsUiState,
     onBack: () -> Unit,
-    onPostClick: (String) -> Unit
+    onPostClick: (String) -> Unit,
+    onRemovePost: (String, String) -> Unit
 ) {
     val selectedList = state.selectedList ?: return
+    var postToRemove by remember { mutableStateOf<Post?>(null) }
 
     BackScaffold(title = selectedList.name, onBack = onBack) { padding ->
         when {
@@ -248,8 +276,11 @@ private fun FavoriteListContent(
 
             // Lista vazia
             state.selectedPosts.isEmpty() -> {
-                Text("Esta lista ainda não tem publicações.",
-                    Modifier.padding(padding))}
+                Text(
+                    "Esta lista ainda não tem publicações.",
+                    modifier = Modifier.padding(padding).padding(16.dp)
+                )
+            }
             // Publicações carregadas
             else -> {
                 LazyColumn(Modifier.padding(padding),contentPadding = PaddingValues(16.dp)) {
@@ -258,13 +289,91 @@ private fun FavoriteListContent(
                         ListItem(
                             headlineContent = { Text(post.title) },
                             supportingContent = { Text(post.description) },
-                            modifier = Modifier.clickable{ onPostClick(post.id)}
+                            modifier = Modifier.clickable{ onPostClick(post.id)},
+                            trailingContent = {
+                                IconButton(
+                                    onClick = {postToRemove = post}) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Remover publicação da lista"
+                                    )
+                                }
+                            }
                         )
                     }
                 }
             }
         }
     }
+
+    if (postToRemove != null) {
+        RemovePostDialog(
+            postTitle = postToRemove!!.title,
+            onDismiss = {
+                postToRemove = null
+            },
+            onConfirm = {
+                postToRemove?.let { post ->
+                    onRemovePost(selectedList.id, post.id)
+                }
+                postToRemove = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun DeleteListDialog(
+    listName: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Eliminar lista")
+        },
+        text = {
+            Text("Tens a certeza de que queres eliminar a lista \"$listName\"?")
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Eliminar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
+@Composable
+private fun RemovePostDialog(
+    postTitle: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Remover publicação")
+        },
+        text = {
+            Text("Tens a certeza de que queres remover \"$postTitle\" desta lista?")
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Remover")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 /** Mensagens recebidas/enviadas, incluindo partilhas de publicações. */

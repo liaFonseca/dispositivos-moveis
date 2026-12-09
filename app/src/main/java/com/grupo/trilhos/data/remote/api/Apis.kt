@@ -145,6 +145,9 @@ interface ListsApi {
 
     @DELETE("lists/{listId}/posts/{postId}")
     suspend fun removeFromList(@Path("listId") listId: String, @Path("postId") postId: String): FavoriteListDto
+
+    @DELETE("lists/{list_id}")
+    suspend fun deleteList(@Path("list_id") listId: String)
 }
 
 interface SocialApi {
