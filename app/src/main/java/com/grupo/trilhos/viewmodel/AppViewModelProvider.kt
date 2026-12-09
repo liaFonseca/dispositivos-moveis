@@ -51,6 +51,7 @@ object AppViewModelProvider {
         }
         initializer { DashboardViewModel(ServiceLocator.sessionManager, ServiceLocator.postRepository) }
         initializer { ListsViewModel(ServiceLocator.listRepository, ServiceLocator.postRepository) }
-        initializer { MessagesViewModel(ServiceLocator.socialRepository) }
+        initializer { MessagesViewModel(ServiceLocator.socialRepository, ServiceLocator.sessionManager,
+            ServiceLocator.userRepository) }
     }
 }

@@ -47,7 +47,7 @@ private val bottomItems = listOf(
     BottomItem(Routes.FEED, Routes.FEED, "Feed", Icons.Filled.Home),
     BottomItem(Routes.EXPLORE, Routes.EXPLORE, "Explorar", Icons.Filled.Search),
     BottomItem(Routes.PUBLISH, Routes.PUBLISH, "Publicar", Icons.Filled.AddCircle),
-    BottomItem(Routes.MY_PROFILE, Routes.PROFILE, "Perfil", Icons.Filled.Person),
+    BottomItem(Routes.MY_PROFILE, Routes.MY_PROFILE, "Perfil", Icons.Filled.Person),
 )
 
 /**
@@ -122,6 +122,18 @@ fun TrilhosApp(
                     })
                 }
             }
+            composable(Routes.MY_PROFILE) {
+                ProfileScreen(
+                    session = session,
+                    onPostClick = openPost,
+                    onLoginClick = goToLogin,
+                    onBack = {},
+                    onDashboardClick = { navController.navigate(Routes.DASHBOARD) },
+                    onListsClick = { navController.navigate(Routes.LISTS) },
+                    onMessagesClick = { navController.navigate(Routes.MESSAGES) },
+                    onLogout = sessionViewModel::logout,
+                )
+            }
             composable(
                 Routes.PROFILE,
                 arguments = listOf(navArgument("userId") { type = NavType.StringType }),
@@ -130,6 +142,7 @@ fun TrilhosApp(
                     session = session,
                     onPostClick = openPost,
                     onLoginClick = goToLogin,
+                    onBack = {navController.popBackStack()},
                     onDashboardClick = { navController.navigate(Routes.DASHBOARD) },
                     onListsClick = { navController.navigate(Routes.LISTS) },
                     onMessagesClick = { navController.navigate(Routes.MESSAGES) },
@@ -170,7 +183,9 @@ fun TrilhosApp(
             composable(Routes.LISTS) { ListsScreen(onBack = { navController.popBackStack() },
                                                     onPostClick = openPost) }
             composable(Routes.MESSAGES) {
-                MessagesScreen(onBack = { navController.popBackStack() }, onPostClick = openPost)
+                MessagesScreen(onBack = { navController.popBackStack() },
+                               onPostClick = openPost,
+                               onUserClick = {userId -> navController.navigate(Routes.profile(userId))})
             }
         }
     }

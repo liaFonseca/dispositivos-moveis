@@ -6,6 +6,7 @@ import com.grupo.trilhos.data.local.SessionManager
 import com.grupo.trilhos.data.repository.ListRepository
 import com.grupo.trilhos.data.repository.PostRepository
 import com.grupo.trilhos.data.repository.SocialRepository
+import com.grupo.trilhos.data.repository.UserRepository
 import com.grupo.trilhos.model.FavoriteList
 import com.grupo.trilhos.model.Message
 import com.grupo.trilhos.model.Post
@@ -153,34 +154,250 @@ class ListsViewModel(private val listRepository: ListRepository,
 
 data class MessagesUiState(
     val messages: List<Message> = emptyList(),
+    val selectedUserId: String? = null,
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
+    val isSending: Boolean = false,
+    val sendError: String? = null,
+    // Pesquisa de utilizadores
+    val searchQuery: String = "",
+    val searchResults: List<com.grupo.trilhos.model.User> = emptyList(),
+    val isSearching: Boolean = false,
+    val searchError: String? = null
 )
 
 /** Mensagens (inclui as partilhas de publicações). */
-class MessagesViewModel(private val socialRepository: SocialRepository) : ViewModel() {
+class MessagesViewModel(private val socialRepository: SocialRepository,
+                        private val sessionManager: SessionManager,
+                        private val userRepository: UserRepository) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MessagesUiState())
     val uiState: StateFlow<MessagesUiState> = _uiState.asStateFlow()
-    //val currentUserId: String?get() = sessionManager.currentSession()?.userId
+    var currentUserId: String? = null
+    private val _conversationUsers = MutableStateFlow<Map<String, String>>(emptyMap())
+    val conversationUsers: StateFlow<Map<String, String>> =
+        _conversationUsers.asStateFlow()
 
-    init { load() }
+    init {
+        viewModelScope.launch {
+            val session = sessionManager.currentSession()
+            currentUserId = session?.userId
+            load()
+        }
+    }
 
     fun load() {
         viewModelScope.launch {
             try {
-                _uiState.update { it.copy(messages = socialRepository.getMessages(), isLoading = false, errorMessage = null) }
+                val messages = socialRepository.getMessages()
+
+                _uiState.update {
+                    it.copy(
+                        messages = messages,
+                        isLoading = false,
+                        errorMessage = null
+                    )
+                }
+
+                val userIds = messages.map {
+                    if (it.fromUserId == currentUserId) it.toUserId
+                    else it.fromUserId
+                }.distinct()
+
+                val names = userIds.mapNotNull { id ->
+                    runCatching { id to userRepository.getUser(id).username }
+                        .getOrNull()
+                }.toMap()
+
+                _conversationUsers.value = names
+
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = "Mensagens indisponíveis de momento") }
+                _uiState.update {
+                    it.copy(isLoading = false, errorMessage = "Mensagens indisponíveis de momento")
+                }
             }
         }
     }
 
-    fun send(toUserId: String, text: String) {
+    fun openConversation(userId: String) {
+        _uiState.update { it.copy(selectedUserId = userId) }
+    }
+
+    fun closeConversation() {
+        _uiState.update { it.copy(selectedUserId = null) }
+    }
+
+    fun getConversationMessages(userId: String): List<Message> {
+        val myId = currentUserId ?: return emptyList()
+
+        return _uiState.value.messages.filter { message ->
+            (message.fromUserId == myId && message.toUserId == userId) ||
+                    (message.fromUserId == userId && message.toUserId == myId)
+        }.sortedBy { it.createdAt }
+    }
+
+
+    fun getConversationUsers(): List<String> {
+        val myId = currentUserId ?: return emptyList()
+
+        return _uiState.value.messages
+            .map { message ->
+                if (message.fromUserId == myId) message.toUserId
+                else message.fromUserId
+            }
+            .distinct()
+    }
+
+    fun clearSendError() {
+        _uiState.update {
+            it.copy(sendError = null)
+        }
+    }
+
+    /*fun send(toUserId: String, text: String) {
         if (text.isBlank()) return
         viewModelScope.launch {
             runCatching { socialRepository.sendMessage(toUserId, text.trim()) }
             load()
         }
+    }*/
+
+    private suspend fun loadConversationUsers() {
+        val userIds = getConversationUsers()
+
+        val names = userIds.mapNotNull { id ->
+            runCatching {
+                id to userRepository.getUser(id).username
+            }.getOrNull()
+        }.toMap()
+
+        _conversationUsers.value = names
+    }
+
+    fun send(toUserId: String, text: String, onResult: (Boolean) -> Unit = {}) {
+        val trimmedText = text.trim()
+
+        if (trimmedText.isBlank()) {
+            onResult(false)
+            return
+        }
+
+        if (_uiState.value.isSending) {
+            onResult(false)
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSending = true, sendError = null)
+            }
+
+            try {
+                // Primeiro enviamos a mensagem.
+                socialRepository.sendMessage(toUserId, trimmedText)
+
+                // O envio foi aceite. Não o consideramos falhado
+                // apenas porque a atualização da lista possa falhar.
+                _uiState.update {
+                    it.copy(isSending = false, sendError = null)
+                }
+
+                onResult(true)
+
+                // Atualizamos as mensagens separadamente.
+                try {
+                    val messages = socialRepository.getMessages()
+
+                    _uiState.update { it.copy(messages = messages) }
+                    loadConversationUsers()
+
+                } catch (e: Exception) {
+                    // A mensagem já foi enviada.
+                    // Uma falha de atualização não invalida o envio.
+                }
+
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSending = false,
+                        sendError = "Não foi possível enviar a mensagem. Tenta novamente."
+                    )
+                }
+
+                onResult(false)
+            }
+        }
+    }
+
+    fun searchUsers(query: String) {
+        _uiState.update {
+            it.copy(
+                searchQuery = query,
+                searchError = null
+            )
+        }
+
+        if (query.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    searchResults = emptyList(),
+                    isSearching = false
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSearching = true, searchError = null) }
+
+            try {
+                val myId = currentUserId
+                val users = userRepository.searchUsers(query.trim()).filter { it.id != myId }
+
+                _uiState.update {
+                    it.copy(
+                        searchResults = users,
+                        isSearching = false
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSearching = false,
+                        searchError = "Não foi possível pesquisar utilizadores."
+                    )
+                }
+            }
+        }
+    }
+
+    fun startConversation(userId: String) {
+        val user = _uiState.value.searchResults.firstOrNull { it.id == userId }
+
+        if (user != null) {
+            _conversationUsers.update { it + (user.id to user.username) }
+        }
+
+        _uiState.update {
+            it.copy(
+                selectedUserId = userId,
+                searchQuery = "",
+                searchResults = emptyList(),
+                isSearching = false,
+                searchError = null
+            )
+        }
+    }
+
+    fun clearUserSearch() {
+        _uiState.update {
+            it.copy(
+                searchQuery = "",
+                searchResults = emptyList(),
+                isSearching = false,
+                searchError = null
+            )
+        }
     }
 }
+

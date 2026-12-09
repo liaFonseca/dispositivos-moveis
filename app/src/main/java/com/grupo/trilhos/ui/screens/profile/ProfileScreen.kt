@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -39,6 +43,7 @@ fun ProfileScreen(
     onListsClick: () -> Unit,
     onMessagesClick: () -> Unit,
     onLogout: () -> Unit,
+    onBack: () -> Unit,
     viewModel: ProfileViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -47,7 +52,17 @@ fun ProfileScreen(
     LaunchedEffect(session?.userId) { viewModel.load() }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Perfil") })   // o @username já aparece em grande no cabeçalho
+        TopAppBar(title = { Text("Perfil") },
+                    navigationIcon = {
+                        if (!state.isMe){
+                            IconButton(onClick = onBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Voltar"
+                                )
+                            }
+                        }
+                    })   // o @username já aparece em grande no cabeçalho
 
         when {
             state.isLoading -> LoadingBox()

@@ -7,18 +7,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,10 +42,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.grupo.trilhos.model.FavoriteList
+import com.grupo.trilhos.model.Message
 import com.grupo.trilhos.model.Post
 import com.grupo.trilhos.ui.components.ErrorBanner
 import com.grupo.trilhos.ui.components.LoadingBox
@@ -48,6 +55,7 @@ import com.grupo.trilhos.viewmodel.AppViewModelProvider
 import com.grupo.trilhos.viewmodel.DashboardViewModel
 import com.grupo.trilhos.viewmodel.ListsUiState
 import com.grupo.trilhos.viewmodel.ListsViewModel
+import com.grupo.trilhos.viewmodel.MessagesUiState
 import com.grupo.trilhos.viewmodel.MessagesViewModel
 
 // Ecrãs da Pessoa C: Dashboard, Listas de favoritos e Mensagens.
@@ -377,35 +385,362 @@ private fun RemovePostDialog(
 }
 
 /** Mensagens recebidas/enviadas, incluindo partilhas de publicações. */
+
 @Composable
 fun MessagesScreen(
     onBack: () -> Unit,
     onPostClick: (String) -> Unit,
-    viewModel: MessagesViewModel = viewModel(factory = AppViewModelProvider.Factory),
+    onUserClick: (String) -> Unit,
+    viewModel: MessagesViewModel = viewModel(
+        factory = AppViewModelProvider.Factory
+    )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val conversationUsers by viewModel.conversationUsers.collectAsStateWithLifecycle()
+    val selectedUserId = state.selectedUserId
+    var showSearch by remember { mutableStateOf(false) }
 
-    
-    BackScaffold("Mensagens", onBack) { padding ->
-        if (state.isLoading) {
-            LoadingBox(Modifier.padding(padding))
-            return@BackScaffold
+    when {
+        selectedUserId != null -> {
+            ChatScreen(
+                username = conversationUsers[selectedUserId] ?: "Utilizador",
+                userId = selectedUserId,
+                onProfileClick = onUserClick,
+                messages = viewModel.getConversationMessages(selectedUserId),
+                currentUserId = viewModel.currentUserId,
+                isSending = state.isSending,
+                sendError = state.sendError,
+                onBack = viewModel::closeConversation,
+                onSend = { text, result ->
+                    viewModel.send(selectedUserId, text, result)
+                },
+                onClearError = viewModel::clearSendError,
+                onPostClick = onPostClick
+            )
         }
-        LazyColumn(Modifier.padding(padding)) {
-            state.errorMessage?.let { item { ErrorBanner(it) } }
-            if (state.messages.isEmpty()) item { Text("Ainda não tens mensagens.", Modifier.padding(16.dp)) }
-            items(state.messages, key = { it.id }) { message ->
-                ListItem(
-                    headlineContent = { Text("@${message.fromUsername}") },
-                    supportingContent = {
-                        Text(if (message.sharedPostId != null) "${message.text} (publicação partilhada — toca para abrir)" else message.text)
-                    },
-                    modifier = Modifier.clickable(enabled = message.sharedPostId != null) {
-                        message.sharedPostId?.let(onPostClick)
-                    },
-                )
-            }
-            // TODO (Pessoa C): ecrã de conversa com um utilizador + campo para enviar (viewModel.send)
+
+        showSearch -> {
+            SearchUsersScreen(
+                query = state.searchQuery,
+                results = state.searchResults,
+                isSearching = state.isSearching,
+                error = state.searchError,
+                onQueryChange = viewModel::searchUsers,
+                onUserClick = viewModel::startConversation,
+                onBack = { showSearch = false }
+            )
+        }
+
+        else -> {
+            ConversationListScreen(
+                state = state,
+                conversationUsers = conversationUsers,
+                conversationIds = viewModel.getConversationUsers(),
+                getMessages = viewModel::getConversationMessages,
+                onBack = onBack,
+                onConversationClick = viewModel::openConversation,
+                onNewConversation = { showSearch = true; viewModel.clearUserSearch() }
+            )
         }
     }
 }
+
+@Composable
+private fun ConversationListScreen(
+    state: MessagesUiState,
+    conversationUsers: Map<String, String>,
+    conversationIds: List<String>,
+    getMessages: (String) -> List<Message>,
+    onBack: () -> Unit,
+    onConversationClick: (String) -> Unit,
+    onNewConversation: () -> Unit
+) {
+    BackScaffold(
+        title = "Mensagens",
+        onBack = onBack,
+    ) { padding ->
+        Column (modifier =  Modifier.fillMaxSize().padding(padding)) {
+            Button(
+                onClick = onNewConversation,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)
+            ) { Text("Nova conversa") }
+
+            when {
+                state.isLoading -> {LoadingBox()}
+
+                state.errorMessage != null -> {ErrorBanner(state.errorMessage,)}
+
+                conversationIds.isEmpty() -> {
+                    Text(
+                        text = "Ainda não tens conversas.",
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(8.dp)
+                ) {
+                    items(
+                        items = conversationIds,
+                        key = { it }
+                    ) { userId ->
+                        val lastMessage = getMessages(userId).lastOrNull()
+                        val username = conversationUsers[userId] ?: "Utilizador"
+
+                        ListItem(
+                            headlineContent = { Text("@$username") },
+                            supportingContent = { Text(lastMessage?.text ?: "Sem mensagens") },
+                            modifier = Modifier.clickable {
+                                onConversationClick(userId)})
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatScreen(
+    username: String,
+    userId: String,
+    onProfileClick: (String) -> Unit,
+    messages: List<Message>,
+    currentUserId: String?,
+    isSending: Boolean,
+    sendError: String?,
+    onBack: () -> Unit,
+    onSend: (String, (Boolean) -> Unit) -> Unit,
+    onClearError: () -> Unit,
+    onPostClick: (String) -> Unit
+) {
+    var messageText by remember { mutableStateOf("") }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "@$username",
+                        modifier = Modifier.clickable {onProfileClick(userId)})
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Voltar"
+                        )
+                    }
+                }
+            )
+        }
+    ) { padding ->
+
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            ChatMessageList(
+                messages = messages,
+                currentUserId = currentUserId,
+                onPostClick = onPostClick,
+                modifier = Modifier.weight(1f)
+            )
+
+            SendErrorMessage(
+                error = sendError,
+                onDismiss = onClearError
+            )
+
+            MessageInput(
+                text = messageText,
+                isSending = isSending,
+                onTextChange = {
+                    messageText = it
+                },
+                onSend = {
+                    onSend(messageText) { success ->
+                        if (success) {
+                            messageText = ""
+                        }
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChatMessageList(
+    messages: List<Message>,
+    currentUserId: String?,
+    onPostClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (messages.isEmpty()){
+        Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+            Text(
+                text = "Ainda não existem mensagens. Envia a primeira!",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    else {
+        LazyColumn(
+            modifier = modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(
+                items = messages,
+                key = { it.id }
+            ) { message ->
+
+                val isMine = message.fromUserId == currentUserId
+                MessageBubble(
+                    message = message,
+                    isMine = isMine,
+                    onPostClick = onPostClick
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageBubble(
+    message: Message,
+    isMine: Boolean,
+    onPostClick: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isMine) {
+            Arrangement.End
+        } else {
+            Arrangement.Start
+        }
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = if (isMine) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
+            )
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(text = message.text, style = MaterialTheme.typography.bodyMedium)
+
+                message.sharedPostId?.let { postId ->
+                    TextButton(onClick = {onPostClick(postId)})
+                    {Text("Abrir publicação")}
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SendErrorMessage(
+    error: String?,
+    onDismiss: () -> Unit
+) {
+    if (error == null) return
+
+    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = error,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f)
+        )
+
+        TextButton(onClick = onDismiss) {Text("Fechar")}
+    }
+}
+
+@Composable
+private fun MessageInput(
+    text: String,
+    isSending: Boolean,
+    onTextChange: (String) -> Unit,
+    onSend: () -> Unit
+) {
+    Row(modifier = Modifier.fillMaxWidth().padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = onTextChange,
+            modifier = Modifier.weight(1f),
+            placeholder = {
+                Text("Escreve uma mensagem...")
+            },
+            maxLines = 4,
+            enabled = !isSending,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+        )
+
+        Button(onClick = onSend, enabled = text.isNotBlank() && !isSending, modifier = Modifier.padding(start = 8.dp)) {
+            Text(text = if (isSending) "A enviar..." else "Enviar")
+        }
+    }
+}
+
+@Composable
+private fun SearchUsersScreen(
+    query: String,
+    results: List<com.grupo.trilhos.model.User>,
+    isSearching: Boolean,
+    error: String?,
+    onQueryChange: (String) -> Unit,
+    onUserClick: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    BackScaffold(
+        title = "Nova conversa",
+        onBack = onBack
+    ) { padding ->
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp)
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Pesquisar por username...")},
+                leadingIcon = {
+                    Icon(Icons.Default.Search, contentDescription = "Pesquisar")
+                },
+                singleLine = true
+            )
+
+            if (isSearching) { LoadingBox() }
+
+            error?.let {ErrorBanner(it)}
+
+            if (!isSearching && query.isNotBlank() && results.isEmpty() && error == null) {
+                Text("Não foram encontrados utilizadores.", modifier = Modifier.padding(top = 16.dp))
+            }
+
+            LazyColumn {
+                items(results, key = { it.id }) { user ->
+                    ListItem(
+                        headlineContent = {Text("@${user.username}")},
+                        supportingContent = {Text("Iniciar conversa")},
+                        modifier = Modifier.clickable {onUserClick(user.id)}
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+
