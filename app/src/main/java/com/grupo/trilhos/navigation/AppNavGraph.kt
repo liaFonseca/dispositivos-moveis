@@ -151,7 +151,8 @@ fun TrilhosApp(navController: NavHostController = rememberNavController()) {
 
             // ---------- Social (Pessoa C) ----------
             composable(Routes.DASHBOARD) { DashboardScreen(onBack = { navController.popBackStack() }) }
-            composable(Routes.LISTS) { ListsScreen(onBack = { navController.popBackStack() }) }
+            composable(Routes.LISTS) { ListsScreen(onBack = { navController.popBackStack() },
+                                                    onPostClick = openPost) }
             composable(Routes.MESSAGES) {
                 MessagesScreen(onBack = { navController.popBackStack() }, onPostClick = openPost)
             }

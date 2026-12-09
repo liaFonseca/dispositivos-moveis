@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Share
@@ -58,7 +59,6 @@ import com.grupo.trilhos.ui.components.LoadingBox
 import com.grupo.trilhos.ui.components.RatingBar
 import com.grupo.trilhos.viewmodel.AppViewModelProvider
 import com.grupo.trilhos.viewmodel.PostDetailViewModel
-import kotlinx.coroutines.selects.select
 
 /**
  * Detalhe de uma publicação.
@@ -81,6 +81,8 @@ fun PostDetailScreen(
     var commentText by remember { mutableStateOf("") }
     var listsMenuOpen by remember { mutableStateOf(false) }
     var shareDialogOpen by remember { mutableStateOf(false) }
+    var createListDialogOpen by remember { mutableStateOf(false) }
+    var newListName by remember { mutableStateOf("") }
 
     // Depois de fazer login a partir deste ecrã, ir buscar se já dei gosto/estrelas
     LaunchedEffect(isLoggedIn) { if (isLoggedIn) viewModel.loadMine() }
@@ -197,6 +199,22 @@ fun PostDetailScreen(
                                             viewModel.addToList(list.id)
                                         })
                                     }
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Add,
+                                                    contentDescription = null
+                                                )
+                                                Text("Criar nova lista")
+                                            }
+                                        },
+                                        onClick = {
+                                                listsMenuOpen = false
+                                                newListName = ""
+                                                createListDialogOpen = true
+                                        })
                                 }
                             }
                             IconButton(onClick = {
@@ -240,7 +258,6 @@ fun PostDetailScreen(
     }
 
     if (shareDialogOpen) {
-        // TODO (Pessoa C): trocar o campo de texto por uma lista de utilizadores que a pessoa segue
         var selectedUserId by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { shareDialogOpen = false },
@@ -271,6 +288,30 @@ fun PostDetailScreen(
                 }) { Text("Partilhar") }
             },
             dismissButton = { TextButton(onClick = { shareDialogOpen = false }) { Text("Cancelar") } },
+        )
+    }
+
+    if (createListDialogOpen) {
+        AlertDialog(
+            onDismissRequest = {createListDialogOpen = false},
+            title = {Text("Criar nova lista")},
+            text = {OutlinedTextField(value = newListName,onValueChange = { newListName = it },label = { Text("Nome da lista") },singleLine = true)},
+            confirmButton = {
+                TextButton(
+                    enabled = newListName.isNotBlank(),
+                    onClick = {
+                        viewModel.createList(newListName)
+                        createListDialogOpen = false
+                    }
+                ) {Text("Criar")}
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        createListDialogOpen = false
+                    }
+                ) {Text("Cancelar")}
+            }
         )
     }
 }

@@ -122,6 +122,25 @@ class PostDetailViewModel(
         }
     }
 
+    fun createList(name: String) {
+        if (name.isBlank()) return
+
+        viewModelScope.launch {
+            try {
+                val newList = listRepository.createList(name.trim())
+
+                listRepository.addToList(newList.id, postId)
+
+                val lists = listRepository.getMyLists()
+                _uiState.update { it.copy(myLists = lists) }
+
+                showMessage("Lista criada e publicação guardada!")
+            } catch (e: Exception) {
+                showMessage("Não foi possível criar a lista")
+            }
+        }
+    }
+
     fun loadMyLists() {
         viewModelScope.launch {
             runCatching { listRepository.getMyLists() }.onSuccess { lists -> _uiState.update { it.copy(myLists = lists) } }

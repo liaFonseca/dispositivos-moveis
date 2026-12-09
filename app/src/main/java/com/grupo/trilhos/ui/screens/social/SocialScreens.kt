@@ -15,8 +15,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -24,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -123,6 +126,7 @@ private fun StatCard(label: String, value: Int, modifier: Modifier = Modifier) {
 @Composable
 fun ListsScreen(
     onBack: () -> Unit,
+    onPostClick: (String) -> Unit,
     viewModel: ListsViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,34 +142,10 @@ fun ListsScreen(
     } else {
         FavoriteListContent(
             state = state,
-            onBack = viewModel::closeList
+            onBack = viewModel::closeList,
+            onPostClick = onPostClick
         )
     }
-
-    /*BackScaffold("As minhas listas", onBack) { padding ->
-        LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(16.dp)) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(newListName, { newListName = it }, label = { Text("Nova lista") }, modifier = Modifier.weight(1f))
-                    Button(onClick = {
-                        viewModel.createList(newListName)
-                        newListName = ""
-                    }, modifier = Modifier.padding(start = 8.dp)) { Text("Criar") }
-                }
-                state.errorMessage?.let { ErrorBanner(it) }
-            }
-            items(state.lists, key = { it.id }) { list ->
-                // TODO (Pessoa C): ao carregar, abrir um ecrã com as publicações desta lista
-                ListItem(
-                    headlineContent = { Text(list.name) },
-                    supportingContent = { Text("${list.postIds.size} publicações") },
-                    modifier = Modifier.clickable {
-                        viewModel.openList(list)
-                    }
-                )
-            }
-        }
-    }*/
 }
 
 @Composable
@@ -175,51 +155,87 @@ private fun FavoriteLists(
     onCreateList: (String) -> Unit,
     onListClick: (FavoriteList) -> Unit
 ) {
-    var newListName by remember { mutableStateOf("") }
+    var showCreateDialog by remember { mutableStateOf(false) }
 
     BackScaffold("As minhas listas", onBack) { padding ->
-        LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(16.dp)) {
-            // Criar uma nova lista
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = newListName, onValueChange = { newListName = it },label = { Text("Nova lista") },modifier = Modifier.weight(1f))
-                    Button(onClick = {
-                        if (newListName.isNotBlank()){
-                            onCreateList(newListName)
-                            newListName = ""}
-                        },
-                        modifier = Modifier.padding(start = 8.dp)) { Text("Criar") } }
-            }
-            // Mensagem de erro
-            state.errorMessage?.let { error -> item { ErrorBanner(error) } }
+        Column(Modifier.padding(padding)) {
+            state.errorMessage?.let {ErrorBanner(it)}
 
-            // Carregamento
-            if (state.isLoading) { item { LoadingBox() } }
-
-            // Sem listas
-            if (!state.isLoading && state.lists.isEmpty()) {
-                item { Text("Ainda não tens listas de favoritos.") }
-            }
-
-            // Apresentar as listas
-            items(state.lists, key = { it.id }) { list ->
-                // TODO (Pessoa C): ao carregar, abrir um ecrã com as publicações desta lista
-                ListItem(
-                    headlineContent = { Text(list.name) },
-                    supportingContent = { Text("${list.postIds.size} publicações") },
-                    modifier = Modifier.clickable {
-                        onListClick(list)
+            Box(modifier = Modifier.weight(1f, fill = false)) {
+                when {
+                    state.isLoading -> LoadingBox()
+                    state.lists.isEmpty() -> {
+                        Text("Ainda não tens listas de favoritos.", Modifier.padding(16.dp))
                     }
-                )
+
+                    else -> {
+                        LazyColumn(contentPadding = PaddingValues(16.dp)) {
+                            items(state.lists, key = { it.id }) { list ->
+                                ListItem(
+                                    headlineContent = { Text(list.name) },
+                                    supportingContent = { Text("${list.postIds.size} publicações") },
+                                    modifier = Modifier.clickable { onListClick(list) }
+                                )
+                            }
+                        }
+                    }
+                }
             }
+
+            ListsHeader(onAddClick = { showCreateDialog = true })
+        }
+    }
+
+    if (showCreateDialog) {
+        CreateListDialog(onDismiss = { showCreateDialog = false },
+                        onCreate = { name -> onCreateList(name); showCreateDialog = false })
+    }
+}
+
+@Composable
+private fun ListsHeader(onAddClick: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilledIconButton(onClick = onAddClick) {
+            Icon(imageVector = Icons.Default.Add,
+                contentDescription = "Criar lista")
         }
     }
 }
 
 @Composable
+private fun CreateListDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String) -> Unit
+) {
+    var listName by remember { mutableStateOf("") }
+
+    AlertDialog(onDismissRequest = onDismiss,title = {Text("Criar nova lista")},
+        text = {OutlinedTextField(
+                value = listName,
+                onValueChange = { listName = it },
+                label = { Text("Nome da lista") },
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            TextButton(
+                enabled = listName.isNotBlank(),onClick = {onCreate(listName.trim())}
+            ) {Text("Criar")}
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {Text("Cancelar")}
+        }
+    )
+}
+
+@Composable
 private fun FavoriteListContent(
     state: ListsUiState,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onPostClick: (String) -> Unit
 ) {
     val selectedList = state.selectedList ?: return
 
@@ -241,7 +257,8 @@ private fun FavoriteListContent(
                     ) { post ->
                         ListItem(
                             headlineContent = { Text(post.title) },
-                            supportingContent = { Text(post.description) }
+                            supportingContent = { Text(post.description) },
+                            modifier = Modifier.clickable{ onPostClick(post.id)}
                         )
                     }
                 }
