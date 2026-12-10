@@ -4,12 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
+import android.util.Log
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
      * quando muda, o TrilhosApp navega para o detalhe e depois volta a pô-lo a null.
      */
     private var postIdFromNotification by mutableStateOf<String?>(null)
+    private var notificationDestination by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +43,10 @@ class MainActivity : ComponentActivity() {
 
         // App fechada: a notificação cria esta Activity e o id vem no Intent de arranque.
         // savedInstanceState == null evita reabrir a publicação ao rodar o ecrã (o Intent mantém-se).
-        if (savedInstanceState == null) postIdFromNotification = intent.getStringExtra(NotificationHelper.EXTRA_POST_ID)
+        if (savedInstanceState == null) {
+            postIdFromNotification = intent.getStringExtra(NotificationHelper.EXTRA_POST_ID)
+            notificationDestination = intent.getStringExtra(NotificationHelper.EXTRA_DESTINATION)
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -59,6 +63,8 @@ class MainActivity : ComponentActivity() {
                     TrilhosApp(
                         openPostId = postIdFromNotification,
                         onPostOpened = { postIdFromNotification = null },
+                        notificationDestination = notificationDestination,
+                        onNotificationDestinationHandled = {notificationDestination = null}
                     )
                 }
             }
@@ -69,5 +75,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(NotificationHelper.EXTRA_POST_ID)?.let { postIdFromNotification = it }
+        intent.getStringExtra(NotificationHelper.EXTRA_DESTINATION)?.let { notificationDestination = it }
     }
 }

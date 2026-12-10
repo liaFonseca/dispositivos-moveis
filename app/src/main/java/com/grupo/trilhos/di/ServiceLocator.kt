@@ -1,5 +1,6 @@
 package com.grupo.trilhos.di
 
+import android.app.Application
 import android.content.Context
 import com.grupo.trilhos.BuildConfig
 import com.grupo.trilhos.data.local.AppDatabase
@@ -87,4 +88,6 @@ object ServiceLocator {
     val socialRepository: SocialRepository by lazy {
         if (useFake) FakeSocialRepository(sessionManager) else RemoteSocialRepository(retrofit.socialApi)
     }
+
+    fun getApplication(): Application = appContext as Application
 }

@@ -17,7 +17,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -39,7 +42,9 @@ import com.grupo.trilhos.ui.screens.social.DashboardScreen
 import com.grupo.trilhos.ui.screens.social.ListsScreen
 import com.grupo.trilhos.ui.screens.social.MessagesScreen
 import com.grupo.trilhos.viewmodel.AppViewModelProvider
+import com.grupo.trilhos.viewmodel.NotificationsViewModel
 import com.grupo.trilhos.viewmodel.SessionViewModel
+import kotlinx.coroutines.delay
 
 private data class BottomItem(val route: String, val pattern: String, val label: String, val icon: ImageVector)
 
@@ -59,21 +64,77 @@ fun TrilhosApp(
     navController: NavHostController = rememberNavController(),
     openPostId: String? = null,
     onPostOpened: () -> Unit = {},
+    notificationDestination: String? = null,
+    onNotificationDestinationHandled: () -> Unit = {},
 ) {
     val sessionViewModel: SessionViewModel = viewModel(factory = AppViewModelProvider.Factory)
     val session by sessionViewModel.session.collectAsStateWithLifecycle()
 
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentPattern = backStackEntry?.destination?.route
-    val showBottomBar = bottomItems.any { it.pattern == currentPattern }
+    val notificationsViewModel: NotificationsViewModel = viewModel(factory = AppViewModelProvider.Factory)
 
-    // Tocou-se numa notificação: abre o detalhe por cima do ecrã atual (o "voltar" regressa onde estava)
-    LaunchedEffect(openPostId) {
-        if (openPostId != null) {
-            navController.navigate(Routes.postDetail(openPostId))
-            onPostOpened()   // limpa, para não reabrir ao recompor
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(lifecycleOwner, notificationsViewModel, session?.userId) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                notificationsViewModel.pollNotifications()
+                delay(15_000L)
+            }
         }
     }
+
+    LaunchedEffect(notificationDestination, openPostId) {
+        when (notificationDestination) {
+
+            "messages" -> {
+                navController.navigate(Routes.MESSAGES) {
+                    launchSingleTop = true
+                }
+                onNotificationDestinationHandled()
+            }
+
+            "post" -> {
+    // Tocou-se numa notificação: abre o detalhe por cima do ecrã atual (o "voltar" regressa onde estava)
+                if (openPostId != null) {
+                    navController.navigate(Routes.postDetail(openPostId))
+                    onPostOpened()
+                    onNotificationDestinationHandled()
+                }
+            }
+
+            "home" -> {
+                val returnedToFeed = navController.popBackStack(
+                    Routes.FEED,
+                    inclusive = false
+                )
+
+                if (!returnedToFeed) {
+                    navController.navigate(Routes.FEED)
+                }
+
+                onNotificationDestinationHandled()
+            }
+
+            // Compatibilidade com a abertura de publicações
+            // através do mecanismo antigo.
+            null -> {
+                if (openPostId != null) {
+                    navController.navigate(Routes.postDetail(openPostId))
+                    onPostOpened()
+                }
+            }
+        }
+    }
+
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentPattern = backStackEntry?.destination?.route
+    val socialRoutes = setOf(Routes.DASHBOARD, Routes.LISTS, Routes.MESSAGES)
+    val showBottomBar = bottomItems.any { it.pattern == currentPattern } || currentPattern in socialRoutes
+
+    // Nos ecrãs sociais, mantém o separador Perfil selecionado.
+    val selectedBottomRoute =
+        if (currentPattern in socialRoutes) Routes.MY_PROFILE
+        else currentPattern
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),   // cada ecrã trata das suas margens (TopAppBar)
@@ -82,7 +143,7 @@ fun TrilhosApp(
                 NavigationBar {
                     bottomItems.forEach { item ->
                         NavigationBarItem(
-                            selected = currentPattern == item.pattern,
+                            selected = selectedBottomRoute == item.pattern,
                             onClick = {
                                 navController.navigate(item.route) {
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }

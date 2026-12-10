@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from common.auth import CurrentUser, optional_user, require_user
 from common.database import get_db, init_db
 from common.security import create_token, hash_password, verify_password
+from common import services
 
 from . import db
 
@@ -110,7 +111,15 @@ def follow(user_id: str, user: CurrentUser = Depends(require_user), conn: sqlite
         raise HTTPException(400, "Não te podes seguir a ti próprio")
     if not db.exists(conn, user_id):
         raise HTTPException(404, "Utilizador não encontrado")
-    db.follow(conn, user.id, user_id)
+    is_new_follow = db.follow(conn, user.id, user_id)
+
+    if is_new_follow:
+        services.notify(
+            [user_id],
+            "Novo seguidor",
+            f"@{user.username} começou a seguir-te"
+        )
+
     return Response(status_code=204)
 
 

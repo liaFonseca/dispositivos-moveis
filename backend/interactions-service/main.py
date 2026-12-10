@@ -75,6 +75,8 @@ def rate(post_id: str, body: RatingRequest, background: BackgroundTasks,
     db.rate(conn, post_id, user.id, body.stars)
     conn.commit()
     background.add_task(sync_with_posts, post_id)
+    if body.stars > 0:
+        background.add_task(notify_author, post_id, user.id, "Nova avaliação", f"@{user.username} avaliou a tua publicação com {body.stars} estrelas")
     return Response(status_code=204)
 
 

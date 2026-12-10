@@ -11,11 +11,14 @@ import com.grupo.trilhos.model.FavoriteList
 import com.grupo.trilhos.model.Message
 import com.grupo.trilhos.model.Post
 import com.grupo.trilhos.model.PostStats
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 
 // ViewModels da Pessoa C. Estão juntos num ficheiro porque são pequenos; separem quando crescerem.
 
@@ -175,8 +178,9 @@ class MessagesViewModel(private val socialRepository: SocialRepository,
     val uiState: StateFlow<MessagesUiState> = _uiState.asStateFlow()
     var currentUserId: String? = null
     private val _conversationUsers = MutableStateFlow<Map<String, String>>(emptyMap())
-    val conversationUsers: StateFlow<Map<String, String>> =
-        _conversationUsers.asStateFlow()
+    val conversationUsers: StateFlow<Map<String, String>> = _conversationUsers.asStateFlow()
+
+    private var refreshJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -221,10 +225,40 @@ class MessagesViewModel(private val socialRepository: SocialRepository,
 
     fun openConversation(userId: String) {
         _uiState.update { it.copy(selectedUserId = userId) }
+        refreshJob?.cancel()
+
+        refreshJob = viewModelScope.launch {
+
+            while (isActive &&
+                _uiState.value.selectedUserId == userId) {
+
+                try {
+
+                    val messages =
+                        socialRepository.getMessages()
+
+                    _uiState.update {
+                        it.copy(messages = messages)
+                    }
+
+                    loadConversationUsers()
+
+                } catch (_: Exception) {
+                }
+
+                delay(3000)
+            }
+        }
     }
 
     fun closeConversation() {
+        refreshJob?.cancel()
         _uiState.update { it.copy(selectedUserId = null) }
+    }
+
+    override fun onCleared() {
+        refreshJob?.cancel()
+        super.onCleared()
     }
 
     fun getConversationMessages(userId: String): List<Message> {

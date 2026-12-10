@@ -22,13 +22,14 @@ class NotificationHelper(private val context: Context) {
     companion object {
         const val CHANNEL_ID = "trilhos_novidades"
         const val EXTRA_POST_ID = "post_id"
+        const val EXTRA_DESTINATION = "notification_destination"
     }
 
     fun createChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.notification_channel_name),
-            NotificationManager.IMPORTANCE_DEFAULT,
+            NotificationManager.IMPORTANCE_HIGH,
         ).apply { description = context.getString(R.string.notification_channel_description) }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
@@ -42,8 +43,21 @@ class NotificationHelper(private val context: Context) {
 
         // Tocar na notificação abre a publicação: o MainActivity lê EXTRA_POST_ID (onCreate / onNewIntent).
         // SINGLE_TOP: se a app já estiver aberta, reaproveita o ecrã (onNewIntent) em vez de o recriar.
+        val destination = when (notification.title) {
+            "Nova mensagem" -> "messages"
+            "Novo seguidor" -> "home"
+            "Nova interação",
+            "Nova avaliação",
+            "Partilharam a tua publicação",
+            "Publicação partilhada contigo" -> {
+                if (notification.postId != null) "post" else "home"
+            }
+            else -> "home"
+        }
+
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_DESTINATION, destination)
             notification.postId?.let { putExtra(EXTRA_POST_ID, it) }
         }
         val pendingIntent = PendingIntent.getActivity(

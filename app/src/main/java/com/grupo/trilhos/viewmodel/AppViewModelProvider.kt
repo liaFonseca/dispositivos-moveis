@@ -53,5 +53,9 @@ object AppViewModelProvider {
         initializer { ListsViewModel(ServiceLocator.listRepository, ServiceLocator.postRepository) }
         initializer { MessagesViewModel(ServiceLocator.socialRepository, ServiceLocator.sessionManager,
             ServiceLocator.userRepository) }
+
+        initializer {
+            NotificationsViewModel(ServiceLocator.getApplication())
+        }
     }
 }

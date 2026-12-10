@@ -60,11 +60,19 @@ class SessionManager(private val context: Context, scope: CoroutineScope) {
             it.remove(Keys.TOKEN)
             it.remove(Keys.USER_ID)
             it.remove(Keys.USERNAME)
+            it.remove(Keys.LAST_NOTIFICATION_CHECK)
         }
     }
 
-    suspend fun lastNotificationCheck(): Long =
-        context.sessionStore.data.first()[Keys.LAST_NOTIFICATION_CHECK] ?: System.currentTimeMillis()
+    suspend fun lastNotificationCheck(): Long {
+        val stored = context.sessionStore.data.first()[Keys.LAST_NOTIFICATION_CHECK]
+
+        if (stored != null) return stored
+
+        val initial = 0L
+        setLastNotificationCheck(initial)
+        return initial
+    }
 
     suspend fun setLastNotificationCheck(time: Long) {
         context.sessionStore.edit { it[Keys.LAST_NOTIFICATION_CHECK] = time }

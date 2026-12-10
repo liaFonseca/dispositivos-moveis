@@ -5,11 +5,12 @@ Documentação interativa: http://localhost:8006/docs
 import sqlite3
 from typing import List, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from common.auth import CurrentUser, require_user
 from common.database import get_db, init_db
+from common import services
 
 from . import db
 
@@ -38,9 +39,29 @@ class NotifyRequest(BaseModel):
 def my_messages(user: CurrentUser = Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
     return db.get_messages(conn, user.id)
 
+def notify_shared_post_author(
+        post_id: str,
+        actor_id: str,
+        actor_username: str,
+        recipient_id: str
+):
+    post = services.call("GET", f"{services.POSTS_URL}/posts/{post_id}")
+
+    if not post:
+        return
+
+    author_id = post.get("author_id")
+
+    if author_id and author_id != actor_id and author_id != recipient_id:
+        services.notify(
+            [author_id],
+            "A tua publicação foi partilhada",
+            f"@{actor_username} partilhou a tua publicação",
+            post_id
+        )
 
 @app.post("/social/messages")
-def send_message(body: SendMessageRequest, user: CurrentUser = Depends(require_user),
+def send_message(body: SendMessageRequest, background: BackgroundTasks, user: CurrentUser = Depends(require_user),
                  conn: sqlite3.Connection = Depends(get_db)):
     """Mensagem normal ou partilha de uma publicação (quando traz shared_post_id)."""
     if body.to_user_id == user.id:
@@ -49,6 +70,8 @@ def send_message(body: SendMessageRequest, user: CurrentUser = Depends(require_u
     title = "Partilharam uma publicação contigo" if body.shared_post_id else "Nova mensagem"
     db.add_notifications(conn, [body.to_user_id], title, f"@{user.username}: {body.text.strip()[:60]}",
                          body.shared_post_id)
+    if body.shared_post_id:
+        background.add_task(notify_shared_post_author, body.shared_post_id,user.id,user.username,body.to_user_id)
     return message
 
 

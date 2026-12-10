@@ -36,3 +36,4 @@ def notify(user_ids, title: str, body: str, post_id=None) -> None:
     if ids:
         call("POST", f"{SOCIAL_URL}/internal/notifications",
              {"user_ids": ids, "title": title, "body": body, "post_id": post_id})
+

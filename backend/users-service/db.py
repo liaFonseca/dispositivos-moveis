@@ -76,10 +76,11 @@ def update_profile(conn, user_id, description, interests):
 
 
 def follow(conn, follower_id, followed_id):
-    conn.execute(
+    cursor = conn.execute(
         "INSERT OR IGNORE INTO follows (follower_id, followed_id, created_at) VALUES (?, ?, ?)",
         (follower_id, followed_id, now_ms()),
     )
+    return cursor.rowcount > 0
 
 
 def unfollow(conn, follower_id, followed_id):
