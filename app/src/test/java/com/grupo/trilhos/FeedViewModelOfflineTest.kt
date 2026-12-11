@@ -37,6 +37,7 @@ class FeedViewModelOfflineTest {
         override suspend fun search(query: String, category: Category?, sort: SortOrder) = emptyList<Post>()
         override suspend fun getPost(id: String): Post? = null
         override suspend fun getUserPosts(userId: String) = emptyList<Post>()
+        override suspend fun getPostsByIds(ids: List<String>) = emptyList<Post>()
         override suspend fun registerView(id: String) {}
         override suspend fun publish(newPost: NewPost): Post = error("não usado")
         override suspend fun getStats(userId: String): PostStats = error("não usado")

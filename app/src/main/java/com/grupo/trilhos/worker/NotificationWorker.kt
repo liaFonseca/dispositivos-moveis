@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.grupo.trilhos.di.ServiceLocator
-import com.grupo.trilhos.notifications.NotificationHelper
+import com.grupo.trilhos.notifications.NotificationPoller
 import java.io.IOException
 
 /**
@@ -15,13 +15,9 @@ class NotificationWorker(context: Context, params: WorkerParameters) : Coroutine
 
     override suspend fun doWork(): Result {
         ServiceLocator.init(applicationContext)
-        ServiceLocator.sessionManager.currentSession() ?: return Result.success() // visitantes não recebem
         return try {
-            val since = ServiceLocator.sessionManager.lastNotificationCheck()
-            val news = ServiceLocator.socialRepository.getNotificationsSince(since)
-            val helper = NotificationHelper(applicationContext)
-            news.forEach { helper.show(it) }
-            ServiceLocator.sessionManager.setLastNotificationCheck(System.currentTimeMillis())
+            // A mesma lógica do NotificationsViewModel (app aberta): ver NotificationPoller
+            NotificationPoller.poll(applicationContext)
             Result.success()
         } catch (e: IOException) {
             Result.retry()

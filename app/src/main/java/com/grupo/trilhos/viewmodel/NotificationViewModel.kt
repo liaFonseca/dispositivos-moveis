@@ -3,8 +3,7 @@ package com.grupo.trilhos.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import com.grupo.trilhos.di.ServiceLocator
-import com.grupo.trilhos.notifications.NotificationHelper
+import com.grupo.trilhos.notifications.NotificationPoller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -12,35 +11,14 @@ class NotificationsViewModel(
     application: Application
 ) : AndroidViewModel(application) {
 
-    private val sessionManager = ServiceLocator.sessionManager
-    private val socialRepository = ServiceLocator.socialRepository
-    private val notificationHelper = NotificationHelper(application)
-
+    /** Chamado de 15 em 15 s enquanto a app está aberta (ver TrilhosApp). */
     suspend fun pollNotifications() {
         withContext(Dispatchers.IO) {
             try {
-                // Só consulta notificações se houver sessão iniciada.
-                if (sessionManager.currentSession() == null) return@withContext
-
-                // Obtém a data da última consulta.
-                val since = sessionManager.lastNotificationCheck()
-
-                // Procura notificações novas no servidor.
-                val notifications =
-                    socialRepository.getNotificationsSince(since)
-
-                // Apresenta as notificações recebidas.
-                notifications.forEach { notification ->
-                    notificationHelper.show(notification)
-                }
-
-                // Atualiza a data da última consulta após sucesso.
-                sessionManager.setLastNotificationCheck(
-                    System.currentTimeMillis()
-                )
+                // A mesma lógica do NotificationWorker (app fechada): ver NotificationPoller
+                NotificationPoller.poll(getApplication())
             } catch (e: Exception) {
-                // Se ocorrer um erro, mantém a data anterior
-                // para tentar novamente na próxima consulta.
+                // Sem rede ou servidor em baixo: a data não muda e tenta-se outra vez na próxima consulta
             }
         }
     }

@@ -35,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -276,6 +277,9 @@ private fun FavoriteListContent(
 ) {
     val selectedList = state.selectedList ?: return
     var postToRemove by remember { mutableStateOf<Post?>(null) }
+
+    // Botão "voltar" do telemóvel faz o mesmo que a seta do topo: volta às listas (e não sai do ecrã todo)
+    BackHandler(onBack = onBack)
 
     BackScaffold(title = selectedList.name, onBack = onBack) { padding ->
         when {
