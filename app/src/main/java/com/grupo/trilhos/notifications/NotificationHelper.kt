@@ -43,16 +43,13 @@ class NotificationHelper(private val context: Context) {
 
         // Tocar na notificação abre a publicação: o MainActivity lê EXTRA_POST_ID (onCreate / onNewIntent).
         // SINGLE_TOP: se a app já estiver aberta, reaproveita o ecrã (onNewIntent) em vez de o recriar.
-        val destination = when (notification.title) {
-            "Nova mensagem" -> "messages"
-            "Novo seguidor" -> "home"
-            "Nova interação",
-            "Nova avaliação",
-            "Partilharam a tua publicação",
-            "Publicação partilhada contigo" -> {
-                if (notification.postId != null) "post" else "home"
-            }
-            else -> "home"
+        // Para onde vai ao tocar. Decide-se pelo post_id e não pelo título exato, para não depender
+        // do texto que cada serviço do backend usa ("Novo gosto", "Novo comentário", "Nova avaliação",
+        // "Nova publicação", partilhas, "Publicação enviada"...): se houver publicação, abre-a.
+        val destination = when {
+            notification.title == "Nova mensagem" -> "messages"
+            notification.postId != null -> "post"
+            else -> "home"   // ex.: "Novo seguidor"
         }
 
         val intent = Intent(context, MainActivity::class.java).apply {

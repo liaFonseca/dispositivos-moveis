@@ -64,15 +64,9 @@ class SessionManager(private val context: Context, scope: CoroutineScope) {
         }
     }
 
-    suspend fun lastNotificationCheck(): Long {
-        val stored = context.sessionStore.data.first()[Keys.LAST_NOTIFICATION_CHECK]
-
-        if (stored != null) return stored
-
-        val initial = 0L
-        setLastNotificationCheck(initial)
-        return initial
-    }
+    /** Hora (do servidor) da última notificação já vista; null = ainda não se verificou desde o login. */
+    suspend fun lastNotificationCheck(): Long? =
+        context.sessionStore.data.first()[Keys.LAST_NOTIFICATION_CHECK]
 
     suspend fun setLastNotificationCheck(time: Long) {
         context.sessionStore.edit { it[Keys.LAST_NOTIFICATION_CHECK] = time }

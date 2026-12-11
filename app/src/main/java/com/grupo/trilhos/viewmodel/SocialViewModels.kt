@@ -120,6 +120,8 @@ class ListsViewModel(private val listRepository: ListRepository,
                 errorMessage = null
             )
         }
+        // Volta a pedir as listas ao servidor: se se removeram publicações, o contador "N publicações" fica certo
+        load()
     }
 
     fun deleteList(listId: String) {
