@@ -157,6 +157,7 @@ class ListsViewModel(private val listRepository: ListRepository,
     }
 }
 
+
 data class MessagesUiState(
     val messages: List<Message> = emptyList(),
     val selectedUserId: String? = null,
@@ -164,125 +165,331 @@ data class MessagesUiState(
     val errorMessage: String? = null,
     val isSending: Boolean = false,
     val sendError: String? = null,
+
     // Pesquisa de utilizadores
     val searchQuery: String = "",
     val searchResults: List<com.grupo.trilhos.model.User> = emptyList(),
     val isSearching: Boolean = false,
-    val searchError: String? = null
+
+    // Paginação
+    val isLoadingOlder: Boolean = false,
+    val hasMoreMessages: Boolean = true,
+    val olderMessagesError: String? = null,
+
+    // Conversa aberta
+    val isLoadingConversation: Boolean = false,
+    val conversationMessages: List<Message> = emptyList(),
+
+    // Cursores de paginação
+    val oldestMessageCreatedAt: Long? = null,
+    val oldestMessageId: String? = null,
+    val latestMessageCreatedAt: Long? = null,
+    val latestMessageId: String? = null,
 )
 
 /** Mensagens (inclui as partilhas de publicações). */
-class MessagesViewModel(private val socialRepository: SocialRepository,
-                        private val sessionManager: SessionManager,
-                        private val userRepository: UserRepository) : ViewModel() {
+class MessagesViewModel(
+    private val socialRepository: SocialRepository,
+    private val sessionManager: SessionManager,
+    private val userRepository: UserRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MessagesUiState())
     val uiState: StateFlow<MessagesUiState> = _uiState.asStateFlow()
+
     var currentUserId: String? = null
-    private val _conversationUsers = MutableStateFlow<Map<String, String>>(emptyMap())
-    val conversationUsers: StateFlow<Map<String, String>> = _conversationUsers.asStateFlow()
+
+    private val _conversationUsers =
+        MutableStateFlow<Map<String, String>>(emptyMap())
+
+    val conversationUsers: StateFlow<Map<String, String>> =
+        _conversationUsers.asStateFlow()
 
     private var refreshJob: Job? = null
+    private var searchJob: Job? = null
 
     init {
         viewModelScope.launch {
             val session = sessionManager.currentSession()
             currentUserId = session?.userId
-            load()
-        }
-    }
 
-    fun load() {
-        viewModelScope.launch {
-            try {
-                val messages = socialRepository.getMessages()
-
-                _uiState.update {
-                    it.copy(
-                        messages = messages,
-                        isLoading = false,
-                        errorMessage = null
-                    )
-                }
-
-                val userIds = messages.map {
-                    if (it.fromUserId == currentUserId) it.toUserId
-                    else it.fromUserId
-                }.distinct()
-
-                val names = userIds.mapNotNull { id ->
-                    runCatching { id to userRepository.getUser(id).username }
-                        .getOrNull()
-                }.toMap()
-
-                _conversationUsers.value = names
-
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "Mensagens indisponíveis de momento")
-                }
-            }
-        }
-    }
-
-    fun openConversation(userId: String) {
-        _uiState.update { it.copy(selectedUserId = userId) }
-        refreshJob?.cancel()
-
-        refreshJob = viewModelScope.launch {
-
-            while (isActive &&
-                _uiState.value.selectedUserId == userId) {
-
-                try {
-
-                    val messages =
-                        socialRepository.getMessages()
-
-                    _uiState.update {
-                        it.copy(messages = messages)
-                    }
-
-                    loadConversationUsers()
-
-                } catch (_: Exception) {
-                }
-
+            // Atualiza a lista de conversas de 3 em 3 segundos.
+            while (isActive) {
+                refreshConversationList()
                 delay(3000)
             }
         }
     }
 
+    // ---------------------------------------------------------
+    // Lista de conversas
+    // ---------------------------------------------------------
+
+    fun load() {
+        viewModelScope.launch {
+            refreshConversationList()
+        }
+    }
+
+    private suspend fun refreshConversationList() {
+        try {
+            val messages = socialRepository.getMessages()
+
+            _uiState.update {
+                it.copy(
+                    messages = messages,
+                    isLoading = false,
+                    errorMessage = null
+                )
+            }
+
+            val userIds = messages.map {
+                if (it.fromUserId == currentUserId) {
+                    it.toUserId
+                } else {
+                    it.fromUserId
+                }
+            }.distinct()
+
+            val names = userIds.mapNotNull { id ->
+                runCatching {
+                    id to userRepository.getUser(id).username
+                }.getOrNull()
+            }.toMap()
+
+            _conversationUsers.value = names
+
+        } catch (e: Exception) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorMessage = "Mensagens indisponíveis de momento"
+                )
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Abrir conversa e carregar mensagens iniciais
+    // ---------------------------------------------------------
+
+    fun openConversation(userId: String) {
+        refreshJob?.cancel()
+        refreshJob = null
+
+        _uiState.update {
+            it.copy(
+                selectedUserId = userId,
+                conversationMessages = emptyList(),
+
+                oldestMessageCreatedAt = null,
+                oldestMessageId = null,
+                latestMessageCreatedAt = null,
+                latestMessageId = null,
+
+                isLoadingConversation = true,
+                isLoadingOlder = false,
+                hasMoreMessages = true,
+                olderMessagesError = null,
+                errorMessage = null
+            )
+        }
+
+        refreshJob = viewModelScope.launch {
+            try {
+                // Carrega apenas as últimas 15 mensagens.
+                val latest = socialRepository.getMessages(
+                    otherUserId = userId,
+                    limit = 15
+                )
+
+                _uiState.update { state ->
+                    if (state.selectedUserId != userId) {
+                        state
+                    } else {
+                        val ordered = mergeMessages(
+                            emptyList(),
+                            latest
+                        )
+
+                        state.copy(
+                            conversationMessages = ordered,
+
+                            oldestMessageCreatedAt =
+                                ordered.firstOrNull()?.createdAt,
+                            oldestMessageId =
+                                ordered.firstOrNull()?.id,
+
+                            latestMessageCreatedAt =
+                                ordered.lastOrNull()?.createdAt,
+                            latestMessageId =
+                                ordered.lastOrNull()?.id,
+
+                            isLoadingConversation = false,
+                            hasMoreMessages = latest.size == 15,
+                            errorMessage = null
+                        )
+                    }
+                }
+
+            } catch (e: Exception) {
+                _uiState.update { state ->
+                    if (state.selectedUserId != userId) {
+                        state
+                    } else {
+                        state.copy(
+                            isLoadingConversation = false,
+                            errorMessage =
+                                "Não foi possível carregar as mensagens."
+                        )
+                    }
+                }
+
+                return@launch
+            }
+
+            // POLLING: verifica novas mensagens de 3 em 3 segundos.
+            while (isActive) {
+                delay(3000)
+
+                if (_uiState.value.selectedUserId != userId) {
+                    break
+                }
+
+                try {
+                    refreshConversationMessages(userId)
+                } catch (e: Exception) {
+                    // Uma falha temporária não interrompe o polling.
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Atualizar mensagens da conversa
+    // ---------------------------------------------------------
+
+    private suspend fun refreshConversationMessages(userId: String) {
+        val state = _uiState.value
+
+        if (state.selectedUserId != userId) return
+
+        val latestDate = state.latestMessageCreatedAt
+        val latestId = state.latestMessageId
+
+        val newMessages = if (latestDate != null && latestId != null) {
+            // Já existem mensagens: procura apenas as posteriores.
+            socialRepository.getMessages(
+                otherUserId = userId,
+                limit = 15,
+                afterCreatedAt = latestDate,
+                afterId = latestId
+            )
+        } else {
+            // Conversa vazia: procura as primeiras mensagens.
+            socialRepository.getMessages(
+                otherUserId = userId,
+                limit = 15
+            )
+        }
+
+        if (newMessages.isEmpty()) return
+
+        _uiState.update { current ->
+            if (current.selectedUserId != userId) {
+                current
+            } else {
+                val ordered = mergeMessages(
+                    current.conversationMessages,
+                    newMessages
+                )
+
+                val oldest = ordered.firstOrNull()
+                val newest = ordered.lastOrNull()
+
+                current.copy(
+                    conversationMessages = ordered,
+
+                    // Só define o cursor antigo se ainda não existir.
+                    oldestMessageCreatedAt =
+                        current.oldestMessageCreatedAt ?: oldest?.createdAt,
+                    oldestMessageId =
+                        current.oldestMessageId ?: oldest?.id,
+
+                    latestMessageCreatedAt = newest?.createdAt,
+                    latestMessageId = newest?.id
+                )
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Fechar conversa
+    // ---------------------------------------------------------
+
     fun closeConversation() {
         refreshJob?.cancel()
-        _uiState.update { it.copy(selectedUserId = null) }
+        refreshJob = null
+
+        _uiState.update {
+            it.copy(
+                selectedUserId = null,
+                conversationMessages = emptyList(),
+
+                isLoadingConversation = false,
+                isLoadingOlder = false,
+                hasMoreMessages = true,
+                olderMessagesError = null,
+                errorMessage = null,
+
+                oldestMessageCreatedAt = null,
+                oldestMessageId = null,
+                latestMessageCreatedAt = null,
+                latestMessageId = null
+            )
+        }
     }
 
     override fun onCleared() {
         refreshJob?.cancel()
+        searchJob?.cancel()
         super.onCleared()
     }
 
+    // ---------------------------------------------------------
+    // Obter mensagens de uma conversa
+    // ---------------------------------------------------------
+
     fun getConversationMessages(userId: String): List<Message> {
-        val myId = currentUserId ?: return emptyList()
+        val state = _uiState.value
 
-        return _uiState.value.messages.filter { message ->
-            (message.fromUserId == myId && message.toUserId == userId) ||
-                    (message.fromUserId == userId && message.toUserId == myId)
-        }.sortedBy { it.createdAt }
+        if (state.selectedUserId != userId) {
+            return emptyList()
+        }
+
+        return state.conversationMessages.filter { message ->
+            message.fromUserId == userId ||
+                    message.toUserId == userId
+        }
     }
-
 
     fun getConversationUsers(): List<String> {
         val myId = currentUserId ?: return emptyList()
 
         return _uiState.value.messages
             .map { message ->
-                if (message.fromUserId == myId) message.toUserId
-                else message.fromUserId
+                if (message.fromUserId == myId) {
+                    message.toUserId
+                } else {
+                    message.fromUserId
+                }
             }
             .distinct()
     }
+
+    // ---------------------------------------------------------
+    // Enviar mensagens
+    // ---------------------------------------------------------
 
     fun clearSendError() {
         _uiState.update {
@@ -290,73 +497,59 @@ class MessagesViewModel(private val socialRepository: SocialRepository,
         }
     }
 
-    /*fun send(toUserId: String, text: String) {
-        if (text.isBlank()) return
-        viewModelScope.launch {
-            runCatching { socialRepository.sendMessage(toUserId, text.trim()) }
-            load()
-        }
-    }*/
-
-    private suspend fun loadConversationUsers() {
-        val userIds = getConversationUsers()
-
-        val names = userIds.mapNotNull { id ->
-            runCatching {
-                id to userRepository.getUser(id).username
-            }.getOrNull()
-        }.toMap()
-
-        _conversationUsers.value = names
-    }
-
-    fun send(toUserId: String, text: String, onResult: (Boolean) -> Unit = {}) {
+    fun send(
+        toUserId: String,
+        text: String,
+        onResult: (Boolean) -> Unit = {}
+    ) {
         val trimmedText = text.trim()
 
-        if (trimmedText.isBlank()) {
-            onResult(false)
-            return
-        }
-
-        if (_uiState.value.isSending) {
+        if (trimmedText.isBlank() || _uiState.value.isSending) {
             onResult(false)
             return
         }
 
         viewModelScope.launch {
             _uiState.update {
-                it.copy(isSending = true, sendError = null)
+                it.copy(
+                    isSending = true,
+                    sendError = null
+                )
             }
 
             try {
-                // Primeiro enviamos a mensagem.
-                socialRepository.sendMessage(toUserId, trimmedText)
+                socialRepository.sendMessage(
+                    toUserId,
+                    trimmedText
+                )
 
-                // O envio foi aceite. Não o consideramos falhado
-                // apenas porque a atualização da lista possa falhar.
                 _uiState.update {
-                    it.copy(isSending = false, sendError = null)
+                    it.copy(
+                        isSending = false,
+                        sendError = null
+                    )
                 }
 
                 onResult(true)
 
-                // Atualizamos as mensagens separadamente.
-                try {
-                    val messages = socialRepository.getMessages()
-
-                    _uiState.update { it.copy(messages = messages) }
-                    loadConversationUsers()
-
-                } catch (e: Exception) {
-                    // A mensagem já foi enviada.
-                    // Uma falha de atualização não invalida o envio.
+                // Atualiza imediatamente as mensagens da conversa.
+                if (_uiState.value.selectedUserId == toUserId) {
+                    try {
+                        refreshConversationMessages(toUserId)
+                    } catch (e: Exception) {
+                        // O envio já foi concluído.
+                    }
                 }
+
+                // Atualiza a lista de conversas e as pré-visualizações.
+                load()
 
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isSending = false,
-                        sendError = "Não foi possível enviar a mensagem. Tenta novamente."
+                        sendError =
+                            "Não foi possível enviar a mensagem. Tenta novamente."
                     )
                 }
 
@@ -365,13 +558,19 @@ class MessagesViewModel(private val socialRepository: SocialRepository,
         }
     }
 
+    // ---------------------------------------------------------
+    // Pesquisa de utilizadores
+    // ---------------------------------------------------------
+
     fun searchUsers(query: String) {
         _uiState.update {
             it.copy(
                 searchQuery = query,
-                searchError = null
+                errorMessage = null
             )
         }
+
+        searchJob?.cancel()
 
         if (query.isBlank()) {
             _uiState.update {
@@ -383,35 +582,56 @@ class MessagesViewModel(private val socialRepository: SocialRepository,
             return
         }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSearching = true, searchError = null) }
+        searchJob = viewModelScope.launch {
+            delay(300)
+
+            _uiState.update {
+                it.copy(
+                    isSearching = true,
+                    errorMessage = null
+                )
+            }
 
             try {
-                val myId = currentUserId
-                val users = userRepository.searchUsers(query.trim()).filter { it.id != myId }
+                val users = userRepository.searchUsers(query.trim())
+                    .filter { it.id != currentUserId }
 
-                _uiState.update {
-                    it.copy(
-                        searchResults = users,
-                        isSearching = false
-                    )
+                _uiState.update { state ->
+                    if (state.searchQuery != query) {
+                        state
+                    } else {
+                        state.copy(
+                            searchResults = users,
+                            isSearching = false,
+                            errorMessage = null
+                        )
+                    }
                 }
+
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isSearching = false,
-                        searchError = "Não foi possível pesquisar utilizadores."
-                    )
+                _uiState.update { state ->
+                    if (state.searchQuery != query) {
+                        state
+                    } else {
+                        state.copy(
+                            isSearching = false,
+                            errorMessage =
+                                "Não foi possível pesquisar utilizadores."
+                        )
+                    }
                 }
             }
         }
     }
 
     fun startConversation(userId: String) {
-        val user = _uiState.value.searchResults.firstOrNull { it.id == userId }
+        val user = _uiState.value.searchResults
+            .firstOrNull { it.id == userId }
 
         if (user != null) {
-            _conversationUsers.update { it + (user.id to user.username) }
+            _conversationUsers.update {
+                it + (user.id to user.username)
+            }
         }
 
         _uiState.update {
@@ -420,20 +640,127 @@ class MessagesViewModel(private val socialRepository: SocialRepository,
                 searchQuery = "",
                 searchResults = emptyList(),
                 isSearching = false,
-                searchError = null
+                errorMessage = null
             )
         }
+
+        openConversation(userId)
     }
 
     fun clearUserSearch() {
+        searchJob?.cancel()
+
         _uiState.update {
             it.copy(
                 searchQuery = "",
                 searchResults = emptyList(),
                 isSearching = false,
-                searchError = null
+                errorMessage = null
             )
         }
     }
-}
 
+    // ---------------------------------------------------------
+    // Combinar mensagens sem duplicados
+    // ---------------------------------------------------------
+
+    private fun mergeMessages(
+        existing: List<Message>,
+        incoming: List<Message>
+    ): List<Message> =
+        (existing + incoming)
+            .distinctBy { it.id }
+            .sortedWith(
+                compareBy<Message> { it.createdAt }
+                    .thenBy { it.id }
+            )
+
+    // ---------------------------------------------------------
+    // Carregar mensagens anteriores
+    // ---------------------------------------------------------
+
+    fun retryLoadOlderMessages(userId: String) {
+        _uiState.update {
+            it.copy(olderMessagesError = null)
+        }
+
+        loadOlderMessages(userId)
+    }
+
+    fun loadOlderMessages(userId: String) {
+        val state = _uiState.value
+
+        if (
+            state.isLoadingOlder ||
+            !state.hasMoreMessages ||
+            state.selectedUserId != userId
+        ) {
+            return
+        }
+
+        val oldestDate = state.oldestMessageCreatedAt
+        val oldestId = state.oldestMessageId
+
+        if (oldestDate == null || oldestId == null) {
+            _uiState.update {
+                it.copy(hasMoreMessages = false)
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoadingOlder = true,
+                    olderMessagesError = null
+                )
+            }
+
+            try {
+                val olderMessages = socialRepository.getMessages(
+                    otherUserId = userId,
+                    limit = 15,
+                    beforeCreatedAt = oldestDate,
+                    beforeId = oldestId
+                )
+
+                _uiState.update { current ->
+                    if (current.selectedUserId != userId) {
+                        current
+                    } else {
+                        val ordered = mergeMessages(
+                            current.conversationMessages,
+                            olderMessages
+                        )
+
+                        val oldest = ordered.firstOrNull()
+
+                        current.copy(
+                            conversationMessages = ordered,
+
+                            oldestMessageCreatedAt = oldest?.createdAt,
+                            oldestMessageId = oldest?.id,
+
+                            isLoadingOlder = false,
+                            hasMoreMessages = olderMessages.size == 15,
+                            olderMessagesError = null
+                        )
+                    }
+                }
+
+            } catch (e: Exception) {
+                _uiState.update { current ->
+                    if (current.selectedUserId != userId) {
+                        current
+                    } else {
+                        current.copy(
+                            isLoadingOlder = false,
+                            olderMessagesError =
+                                "Não foi possível carregar mensagens anteriores."
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

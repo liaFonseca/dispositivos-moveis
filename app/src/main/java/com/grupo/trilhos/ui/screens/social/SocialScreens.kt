@@ -39,9 +39,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +63,7 @@ import com.grupo.trilhos.viewmodel.ListsUiState
 import com.grupo.trilhos.viewmodel.ListsViewModel
 import com.grupo.trilhos.viewmodel.MessagesUiState
 import com.grupo.trilhos.viewmodel.MessagesViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 // Ecrãs da Pessoa C: Dashboard, Listas de favoritos e Mensagens.
 
@@ -403,8 +407,14 @@ fun MessagesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val conversationUsers by viewModel.conversationUsers.collectAsStateWithLifecycle()
+
     val selectedUserId = state.selectedUserId
     var showSearch by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showSearch && selectedUserId == null) {
+        showSearch = false
+        viewModel.clearUserSearch()
+    }
 
     when {
         selectedUserId != null -> {
@@ -414,14 +424,21 @@ fun MessagesScreen(
                 onProfileClick = onUserClick,
                 messages = viewModel.getConversationMessages(selectedUserId),
                 currentUserId = viewModel.currentUserId,
+                isLoadingConversation = state.isLoadingConversation,
                 isSending = state.isSending,
                 sendError = state.sendError,
+                error = state.errorMessage,
                 onBack = viewModel::closeConversation,
                 onSend = { text, result ->
                     viewModel.send(selectedUserId, text, result)
                 },
                 onClearError = viewModel::clearSendError,
-                onPostClick = onPostClick
+                onPostClick = onPostClick,
+                isLoadingOlder = state.isLoadingOlder,
+                hasMoreMessages = state.hasMoreMessages,
+                olderMessagesError = state.olderMessagesError,
+                onLoadOlder = { viewModel.loadOlderMessages(selectedUserId) },
+                onRetryLoadOlder = { viewModel.retryLoadOlderMessages(selectedUserId) },
             )
         }
 
@@ -430,10 +447,10 @@ fun MessagesScreen(
                 query = state.searchQuery,
                 results = state.searchResults,
                 isSearching = state.isSearching,
-                error = state.searchError,
+                error = state.errorMessage,
                 onQueryChange = viewModel::searchUsers,
                 onUserClick = viewModel::startConversation,
-                onBack = { showSearch = false }
+                onBack = { showSearch = false; viewModel.clearUserSearch() }
             )
         }
 
@@ -442,7 +459,6 @@ fun MessagesScreen(
                 state = state,
                 conversationUsers = conversationUsers,
                 conversationIds = viewModel.getConversationUsers(),
-                getMessages = viewModel::getConversationMessages,
                 onBack = onBack,
                 onConversationClick = viewModel::openConversation,
                 onNewConversation = { showSearch = true; viewModel.clearUserSearch() }
@@ -456,7 +472,6 @@ private fun ConversationListScreen(
     state: MessagesUiState,
     conversationUsers: Map<String, String>,
     conversationIds: List<String>,
-    getMessages: (String) -> List<Message>,
     onBack: () -> Unit,
     onConversationClick: (String) -> Unit,
     onNewConversation: () -> Unit
@@ -492,7 +507,7 @@ private fun ConversationListScreen(
                         items = conversationIds,
                         key = { it }
                     ) { userId ->
-                        val lastMessage = getMessages(userId).lastOrNull()
+                        val lastMessage = state.messages.firstOrNull { it.fromUserId == userId || it.toUserId == userId }
                         val username = conversationUsers[userId] ?: "Utilizador"
 
                         ListItem(
@@ -515,14 +530,21 @@ private fun ChatScreen(
     onProfileClick: (String) -> Unit,
     messages: List<Message>,
     currentUserId: String?,
+    isLoadingConversation: Boolean,
     isSending: Boolean,
     sendError: String?,
+    error: String?,
     onBack: () -> Unit,
     onSend: (String, (Boolean) -> Unit) -> Unit,
     onClearError: () -> Unit,
-    onPostClick: (String) -> Unit
+    onPostClick: (String) -> Unit,
+    isLoadingOlder: Boolean,
+    hasMoreMessages: Boolean,
+    olderMessagesError: String?,
+    onLoadOlder: () -> Unit,
+    onRetryLoadOlder: () -> Unit
 ) {
-    var messageText by remember { mutableStateOf("") }
+    var messageText by remember(userId) { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -530,7 +552,10 @@ private fun ChatScreen(
                 title = {
                     Text(
                         text = "@$username",
-                        modifier = Modifier.clickable {onProfileClick(userId)})
+                        modifier = Modifier.clickable {
+                            onProfileClick(userId)
+                        }
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -544,13 +569,29 @@ private fun ChatScreen(
         }
     ) { padding ->
 
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            ChatMessageList(
-                messages = messages,
-                currentUserId = currentUserId,
-                onPostClick = onPostClick,
-                modifier = Modifier.weight(1f)
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            if (isLoadingConversation) {
+                LoadingBox(Modifier.weight(1f))
+            } else if (error != null) {
+                ErrorBanner(error, Modifier.weight(1f))
+            } else {
+                key(userId) {
+                ChatMessageList(
+                    messages = messages,
+                    currentUserId = currentUserId,
+                    onPostClick = onPostClick,
+                    modifier = Modifier.weight(1f),
+                    isLoadingOlder = isLoadingOlder,
+                    hasMoreMessages = hasMoreMessages,
+                    olderMessagesError = olderMessagesError,
+                    onLoadOlder = onLoadOlder,
+                    onRetryLoadOlder = onRetryLoadOlder
+                )}
+            }
 
             SendErrorMessage(
                 error = sendError,
@@ -560,14 +601,10 @@ private fun ChatScreen(
             MessageInput(
                 text = messageText,
                 isSending = isSending,
-                onTextChange = {
-                    messageText = it
-                },
+                onTextChange = { messageText = it },
                 onSend = {
                     onSend(messageText) { success ->
-                        if (success) {
-                            messageText = ""
-                        }
+                        if (success) messageText = ""
                     }
                 }
             )
@@ -575,51 +612,136 @@ private fun ChatScreen(
     }
 }
 
+
+
 @Composable
 private fun ChatMessageList(
     messages: List<Message>,
     currentUserId: String?,
+    isLoadingOlder: Boolean,
+    hasMoreMessages: Boolean,
+    olderMessagesError: String?,
+    onLoadOlder: () -> Unit,
+    onRetryLoadOlder: () -> Unit,
     onPostClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
 
+    // Sempre que a mensagem mais recente mudar, vai para o fundo.
     LaunchedEffect(messages.lastOrNull()?.id) {
         if (messages.isNotEmpty()) {
-            listState.scrollToItem(messages.lastIndex)
+            listState.scrollToItem(0)
         }
     }
 
-    if (messages.isEmpty()){
-        Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+    val currentMessages by rememberUpdatedState(messages)
+    val currentIsLoadingOlder by rememberUpdatedState(isLoadingOlder)
+    val currentHasMoreMessages by rememberUpdatedState(hasMoreMessages)
+    val currentOlderError by rememberUpdatedState(olderMessagesError)
+    val currentOnLoadOlder by rememberUpdatedState(onLoadOlder)
+
+    // As mensagens mais recentes ficam no índice 0.
+    // Com reverseLayout, o índice 0 aparece no fundo do ecrã.
+    val orderedMessages = remember(messages) {
+        messages.sortedWith(
+            compareByDescending<Message> { it.createdAt }
+                .thenByDescending { it.id }
+        )
+    }
+
+    // Só pede mensagens antigas quando o utilizador chega
+    // efetivamente ao topo através de scroll.
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val layoutInfo = listState.layoutInfo
+            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val lastItem = layoutInfo.totalItemsCount - 1
+
+            listState.isScrollInProgress &&
+                    lastItem >= 0 &&
+                    lastVisible >= lastItem
+        }.distinctUntilChanged().collect { reachedTop ->
+
+            if (
+                reachedTop &&
+                currentMessages.isNotEmpty() &&
+                currentHasMoreMessages &&
+                !currentIsLoadingOlder &&
+                currentOlderError == null
+            ) {
+                currentOnLoadOlder()
+            }
+        }
+    }
+
+    if (messages.isEmpty()) {
+        Box(
+            modifier = modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
                 text = "Ainda não existem mensagens. Envia a primeira!",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-    }
-    else {
+    } else {
         LazyColumn(
             state = listState,
+            reverseLayout = true,
             modifier = modifier.fillMaxWidth(),
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(
-                items = messages,
+                items = orderedMessages,
                 key = { it.id }
             ) { message ->
-
-                val isMine = message.fromUserId == currentUserId
                 MessageBubble(
                     message = message,
-                    isMine = isMine,
+                    isMine = message.fromUserId == currentUserId,
                     onPostClick = onPostClick
                 )
+            }
+
+            // Fica no topo visual da conversa.
+            item(key = "pagination_status") {
+                when {
+                    isLoadingOlder -> {
+                        Text(
+                            text = "A carregar mensagens anteriores...",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    olderMessagesError != null -> {
+                        TextButton(
+                            onClick = onRetryLoadOlder,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Não foi possível carregar. Tentar novamente")
+                        }
+                    }
+
+                    !hasMoreMessages -> {
+                        Text(
+                            text = "Início da conversa",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }
 }
+
+
 
 @Composable
 private fun MessageBubble(
@@ -744,7 +866,7 @@ private fun SearchUsersScreen(
                 Text("Não foram encontrados utilizadores.", modifier = Modifier.padding(top = 16.dp))
             }
 
-            LazyColumn {
+            LazyColumn ( modifier = Modifier.weight(1f).fillMaxWidth() ){
                 items(results, key = { it.id }) { user ->
                     ListItem(
                         headlineContent = {Text("@${user.username}")},

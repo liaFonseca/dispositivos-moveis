@@ -152,8 +152,16 @@ interface ListsApi {
 }
 
 interface SocialApi {
+
     @GET("social/messages")
-    suspend fun getMessages(): List<MessageDto>
+    suspend fun getMessages(
+        @Query("other_user_id") otherUserId: String? = null,
+        @Query("limit") limit: Int = 100,
+        @Query("before_created_at") beforeCreatedAt: Long? = null,
+        @Query("before_id") beforeId: String? = null,
+        @Query("after_created_at") afterCreatedAt: Long? = null,
+        @Query("after_id") afterId: String? = null
+    ): List<MessageDto>
 
     @POST("social/messages")
     suspend fun sendMessage(@Body body: SendMessageRequest): MessageDto

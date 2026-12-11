@@ -34,10 +34,53 @@ class NotifyRequest(BaseModel):
     body: str
     post_id: Optional[str] = None
 
-
 @app.get("/social/messages")
-def my_messages(user: CurrentUser = Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
-    return db.get_messages(conn, user.id)
+def my_messages(
+        other_user_id: Optional[str] = None,
+        limit: int = 100,
+        before_created_at: Optional[int] = None,
+        before_id: Optional[str] = None,
+        after_created_at: Optional[int] = None,
+        after_id: Optional[str] = None,
+        user: CurrentUser = Depends(require_user),
+        conn: sqlite3.Connection = Depends(get_db),
+):
+    if other_user_id is None:
+        if (
+                before_created_at is not None
+                or before_id is not None
+                or after_created_at is not None
+                or after_id is not None
+        ):
+            raise HTTPException(400, "Cursor de paginação sem conversa")
+
+        return db.get_user_messages(conn, user.id, limit)
+
+    if other_user_id == user.id:
+        raise HTTPException(
+            400,
+            "Não podes abrir uma conversa contigo próprio"
+        )
+
+    if (before_created_at is None) != (before_id is None):
+        raise HTTPException(400, "Cursor anterior incompleto")
+
+    if (after_created_at is None) != (after_id is None):
+        raise HTTPException(400, "Cursor posterior incompleto")
+
+    if before_created_at is not None and after_created_at is not None:
+        raise HTTPException(400, "Não podes usar os dois cursores ao mesmo tempo")
+
+    return db.get_messages(
+        conn,
+        user.id,
+        other_user_id,
+        limit,
+        before_created_at,
+        before_id,
+        after_created_at,
+        after_id,
+    )
 
 def notify_shared_post_author(
         post_id: str,
