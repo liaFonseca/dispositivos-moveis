@@ -6,6 +6,7 @@ import com.grupo.trilhos.data.local.PendingPostQueue
 import com.grupo.trilhos.data.repository.PostRepository
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.ContentType
+import com.grupo.trilhos.model.Difficulty
 import com.grupo.trilhos.model.NewPost
 import com.grupo.trilhos.util.Formatters
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +34,7 @@ data class PublishUiState(
     val hours: String = "",
     val minutes: String = "",
     val seconds: String = "",
+    val difficulty: Difficulty = Difficulty.FACIL,
     val isPublishing: Boolean = false,
     val published: Boolean = false,
     val errorMessage: String? = null,
@@ -94,6 +96,8 @@ class PublishViewModel(
     fun onMinutesChange(value: String) = _uiState.update { it.copy(minutes = value.filter(Char::isDigit).take(2)) }
     fun onSecondsChange(value: String) = _uiState.update { it.copy(seconds = value.filter(Char::isDigit).take(2)) }
 
+    fun onDifficultyChange(value: Difficulty) = _uiState.update { it.copy(difficulty = value) }
+
     fun publish() {
         val s = _uiState.value
         val error = when {
@@ -121,6 +125,7 @@ class PublishViewModel(
             // Só guarda distância/tempo se for caminhada ou corrida
             distanceMeters = if (s.type.isActivity) s.distanceMeters else null,
             durationSeconds = if (s.type.isActivity) s.durationSeconds else null,
+            difficulty = if (s.type.isActivity) s.difficulty else null,
         )
         viewModelScope.launch {
             _uiState.update { it.copy(isPublishing = true, errorMessage = null) }

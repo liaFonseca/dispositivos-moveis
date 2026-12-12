@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS posts (
     location_name    TEXT,                   -- ex.: "Trofa, Portugal" (a app descobre o nome a partir do GPS)
     distance_meters  REAL,                   -- caminhada/corrida: distância percorrida
     duration_seconds INTEGER,                -- caminhada/corrida: tempo total (o pace é calculado na app)
+    difficulty       TEXT,                   -- dificuldade da caminhda/corrida
     created_at       INTEGER NOT NULL,
     views            INTEGER NOT NULL DEFAULT 0,
     -- Contadores copiados do interactions-service (atualizados por ele sempre que há interações).
@@ -63,6 +64,7 @@ def to_dto(row) -> dict:
         "location_name": row["location_name"],
         "distance_meters": row["distance_meters"],
         "duration_seconds": row["duration_seconds"],
+                "difficulty": row["difficulty"],
         "created_at": row["created_at"],
         "rating_avg": round(row["rating_avg"], 2),
         "rating_count": row["rating_count"],
@@ -113,12 +115,13 @@ def create_post(conn, author_id, author_username, data: dict) -> str:
     post_id = new_id()
     conn.execute(
         """INSERT INTO posts (id, author_id, author_username, title, description, category, type, photo_url,
-                              latitude, longitude, location_name, distance_meters, duration_seconds, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                              latitude, longitude, location_name, distance_meters, duration_seconds, difficulty, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (post_id, author_id, author_username, data["title"], data.get("description", ""),
          data["category"].upper(), data["type"].upper(), data.get("photo_url"), data.get("latitude"),
          data.get("longitude"), data.get("location_name"), data.get("distance_meters"),
-         data.get("duration_seconds"), now_ms()),
+         data.get("duration_seconds"),
+         data["difficulty"].upper() if data.get("difficulty") else None, now_ms()),
     )
     return post_id
 

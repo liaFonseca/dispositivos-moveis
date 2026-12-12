@@ -4,7 +4,9 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.ContentType
+import com.grupo.trilhos.model.Difficulty
 import com.grupo.trilhos.model.Post
+import kotlin.String
 
 /**
  * Cópia local (cache) das publicações do feed, para a app funcionar offline (Lab 5 + Lab 6).
@@ -31,6 +33,7 @@ data class PostEntity(
     val views: Int,
     val commentsCount: Int,
     val likes: Int,
+    val difficulty: String?,
     val feedPosition: Int,
 )
 
@@ -54,6 +57,7 @@ fun PostEntity.toDomain() = Post(
     views = views,
     commentsCount = commentsCount,
     likes = likes,
+    difficulty = difficulty?.let { Difficulty.fromApi(it) },
 )
 
 fun Post.toEntity(position: Int) = PostEntity(
@@ -76,5 +80,6 @@ fun Post.toEntity(position: Int) = PostEntity(
     views = views,
     commentsCount = commentsCount,
     likes = likes,
+    difficulty = difficulty?.name,
     feedPosition = position,
 )

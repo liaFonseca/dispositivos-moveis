@@ -33,6 +33,8 @@ import com.grupo.trilhos.ui.components.PostCard
 import com.grupo.trilhos.ui.components.SortMenu
 import com.grupo.trilhos.viewmodel.AppViewModelProvider
 import com.grupo.trilhos.viewmodel.FeedViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 /** Feed principal. Dono: Pessoa B. */
 @Composable
@@ -44,8 +46,8 @@ fun FeedScreen(
     val posts by viewModel.posts.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Quando alguém faz login/logout, o feed muda (interesses vs popularidade)
-    LaunchedEffect(session?.userId) { viewModel.refresh() }
+    // Refresh da tela sempre que fica visivel(depois de abrir um post ou fazer login/logout)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(

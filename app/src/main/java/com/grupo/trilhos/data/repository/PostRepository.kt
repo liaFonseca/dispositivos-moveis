@@ -13,6 +13,7 @@ import com.grupo.trilhos.data.remote.dto.CreatePostRequest
 import com.grupo.trilhos.data.remote.dto.PostsByIdsRequest
 import com.grupo.trilhos.data.remote.toDomain
 import com.grupo.trilhos.model.Category
+import com.grupo.trilhos.model.Difficulty
 import com.grupo.trilhos.model.NewPost
 import com.grupo.trilhos.model.Post
 import com.grupo.trilhos.model.PostStats
@@ -108,6 +109,7 @@ class FakePostRepository(private val sessionManager: SessionManager) : PostRepos
             locationName = newPost.locationName,
             distanceMeters = newPost.distanceMeters,
             durationSeconds = newPost.durationSeconds,
+            difficulty = newPost.difficulty,
             createdAt = System.currentTimeMillis(),
         )
         FakeData.posts.add(0, post)
@@ -174,6 +176,7 @@ class RemotePostRepository(
             locationName = newPost.locationName,
             distanceMeters = newPost.distanceMeters,
             durationSeconds = newPost.durationSeconds,
+            difficulty = newPost.difficulty?.name,
         )
         return postsApi.createPost(request).toDomain()
     }

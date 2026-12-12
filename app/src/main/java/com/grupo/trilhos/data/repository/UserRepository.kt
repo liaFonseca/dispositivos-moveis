@@ -38,12 +38,35 @@ class FakeUserRepository(private val sessionManager: SessionManager) : UserRepos
 
     override suspend fun follow(userId: String) {
         val me = myId() ?: error("É preciso login")
-        FakeData.followsByUser.getOrPut(me) { mutableSetOf() }.add(userId)
+        val added = FakeData.followsByUser.getOrPut(me) { mutableSetOf() }.add(userId)
+        if (added) {
+            adjustCounter(followerId = me, followedId = userId, delta = +1)
+        }
     }
 
     override suspend fun unfollow(userId: String) {
         val me = myId() ?: error("É preciso login")
-        FakeData.followsByUser[me]?.remove(userId)
+        val removed = FakeData.followsByUser[me]?.remove(userId) == true
+        if (removed) {
+            adjustCounter(followerId = me, followedId = userId, delta = -1)
+        }
+    }
+
+
+    /** Atualiza os contadores falsos: "a seguir" de quem segue e "seguidores" de quem é seguido. */
+    private fun adjustCounter(followerId: String, followedId: String, delta: Int) {
+        //Atualiza os followers
+        val followerIndex = FakeData.users.indexOfFirst { it.id == followerId }
+        if (followerIndex >= 0) {
+            val u = FakeData.users[followerIndex]
+            FakeData.users[followerIndex] = u.copy(following = (u.following + delta).coerceAtLeast(0))
+        }
+        //Atualza os followed
+        val followedIndex = FakeData.users.indexOfFirst { it.id == followedId }
+        if (followedIndex >= 0) {
+            val u = FakeData.users[followedIndex]
+            FakeData.users[followedIndex] = u.copy(followers = (u.followers + delta).coerceAtLeast(0))
+        }
     }
 
     override suspend fun updateProfile(description: String, interests: List<Category>): User {

@@ -60,6 +60,7 @@ fun activitySummary(post: Post): String? {
         post.distanceMeters?.let { "📏 ${Formatters.distance(it)}" },
         post.durationSeconds?.let { "⏱ ${Formatters.duration(it)}" },
         post.paceSecondsPerKm?.let { "⚡ ${Formatters.pace(it)}" },
+        post.difficulty?.let { "🥾 ${it.label}" },
     )
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

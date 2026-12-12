@@ -4,6 +4,7 @@ import com.grupo.trilhos.model.AppNotification
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.Comment
 import com.grupo.trilhos.model.ContentType
+import com.grupo.trilhos.model.Difficulty
 import com.grupo.trilhos.model.FavoriteList
 import com.grupo.trilhos.model.Message
 import com.grupo.trilhos.model.Post
@@ -36,22 +37,22 @@ object FakeData {
     val posts = mutableListOf(
         Post("p1", "u1", "andre", "Trilho dos Currais", "Subida dura mas a vista compensa.", Category.TRILHO, ContentType.CAMINHADA,
             "https://picsum.photos/seed/geres/800/600", 41.73, -8.15, "Gerês, Portugal", 8200.0, 9930, now - 1 * DAY,
-            ratingAvg = 4.6, ratingCount = 14, views = 320, commentsCount = 6, likes = 41),
+            ratingAvg = 4.6, ratingCount = 14, views = 320, commentsCount = 6, likes = 41, difficulty = Difficulty.DIFICIL),
         Post("p2", "u2", "marta", "Praia da Ursa", "Melhor pôr do sol de Sintra.", Category.PRAIA, ContentType.FOTO,
             "https://picsum.photos/seed/ursa/800/600", 38.79, -9.49, "Sintra, Portugal", null, null, now - 2 * DAY,
-            ratingAvg = 4.9, ratingCount = 30, views = 900, commentsCount = 12, likes = 120),
+            ratingAvg = 4.9, ratingCount = 30, views = 900, commentsCount = 12, likes = 120, difficulty = Difficulty.FACIL),
         Post("p3", "u3", "rui", "Torre dos Clérigos", "Vale a pena subir ao fim da tarde.", Category.MONUMENTO, ContentType.FOTO,
             "https://picsum.photos/seed/clerigos/800/600", 41.1458, -8.6145, "Porto, Portugal", null, null, now - 3 * DAY,
-            ratingAvg = 4.2, ratingCount = 9, views = 210, commentsCount = 3, likes = 22),
+            ratingAvg = 4.2, ratingCount = 9, views = 210, commentsCount = 3, likes = 22, difficulty = Difficulty.MEDIO),
         Post("p4", "u1", "andre", "Miradouro da Pedra Bela", "Vista sobre a albufeira da Caniçada.", Category.MONTANHA, ContentType.MIRADOURO,
             "https://picsum.photos/seed/pedrabela/800/600", 41.70, -8.16, "Terras de Bouro, Portugal", null, null, now - 5 * DAY,
-            ratingAvg = 4.8, ratingCount = 20, views = 450, commentsCount = 4, likes = 70),
+            ratingAvg = 4.8, ratingCount = 20, views = 450, commentsCount = 4, likes = 70, difficulty = Difficulty.MEDIO),
         Post("p6", "u1", "andre", "Corrida na marginal", "10 km a abrir o dia.", Category.CIDADE, ContentType.CORRIDA,
             "https://picsum.photos/seed/marginal/800/600", 41.18, -8.69, "Matosinhos, Portugal", 10000.0, 2750, now - 4 * DAY,
-            ratingAvg = 4.1, ratingCount = 7, views = 150, commentsCount = 2, likes = 25),
+            ratingAvg = 4.1, ratingCount = 7, views = 150, commentsCount = 2, likes = 25, difficulty = Difficulty.FACIL),
         Post("p5", "u2", "marta", "Passadiços do Paiva", "Ir cedo para evitar filas.", Category.NATUREZA, ContentType.CAMINHADA,
             "https://picsum.photos/seed/paiva/800/600", 40.98, -8.23, "Arouca, Portugal", 8700.0, 8100, now - 8 * DAY,
-            ratingAvg = 4.4, ratingCount = 25, views = 600, commentsCount = 8, likes = 90),
+            ratingAvg = 4.4, ratingCount = 25, views = 600, commentsCount = 8, likes = 90, difficulty = Difficulty.FACIL),
     )
 
     val comments = mutableListOf(
@@ -78,7 +79,7 @@ object FakeData {
     )
 
     val notifications = mutableListOf(
-        AppNotification("n1", "Nova publicação", "A marta publicou \"Praia da Ursa\"", "p2", now - 2 * DAY),
+        AppNotification("n1", "Nova publicação", "A marta publicou \"Praia da Ursa\"", "p2", 1_700_000_000_000L),
     )
 
     private var nextId = 100

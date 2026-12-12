@@ -1,5 +1,6 @@
 package com.grupo.trilhos.data.remote.dto
 
+import com.grupo.trilhos.model.Difficulty
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -20,6 +21,7 @@ data class PostDto(
     @SerialName("location_name") val locationName: String? = null,
     @SerialName("distance_meters") val distanceMeters: Double? = null,
     @SerialName("duration_seconds") val durationSeconds: Int? = null,
+    @SerialName("difficulty") val difficulty: String? = null,
     @SerialName("created_at") val createdAt: Long,
     @SerialName("rating_avg") val ratingAvg: Double = 0.0,
     @SerialName("rating_count") val ratingCount: Int = 0,
@@ -46,6 +48,7 @@ data class CreatePostRequest(
     @SerialName("location_name") val locationName: String?,
     @SerialName("distance_meters") val distanceMeters: Double?,
     @SerialName("duration_seconds") val durationSeconds: Int?,
+    @SerialName("difficulty") val difficulty: String?,
 )
 
 @Serializable

@@ -24,7 +24,7 @@ android {
 
         // true = a app usa dados falsos (FakeData) e não precisa do backend.
         // Mudem para false quando os serviços estiverem a correr no docker-compose.
-        buildConfigField("boolean", "USE_FAKE_DATA", "false")
+        buildConfigField("boolean", "USE_FAKE_DATA", "true")
     }
 
     buildTypes {

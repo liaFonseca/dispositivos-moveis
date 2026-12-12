@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.ContentType
+import com.grupo.trilhos.model.Difficulty
 import com.grupo.trilhos.model.NewPost
 import kotlinx.coroutines.flow.Flow
 
@@ -28,6 +29,7 @@ data class PendingPostEntity(
     val locationName: String?,
     val distanceMeters: Double?,
     val durationSeconds: Int?,
+    val difficulty: String?,
     val createdAt: Long,
 )
 
@@ -59,6 +61,7 @@ fun NewPost.toPendingEntity(photoUri: String?) = PendingPostEntity(
     locationName = locationName,
     distanceMeters = distanceMeters,
     durationSeconds = durationSeconds,
+    difficulty = difficulty?.name,
     createdAt = System.currentTimeMillis(),
 )
 
@@ -73,4 +76,5 @@ fun PendingPostEntity.toNewPost() = NewPost(
     locationName = locationName,
     distanceMeters = distanceMeters,
     durationSeconds = durationSeconds,
-)
+    difficulty = difficulty?.let { Difficulty.fromApi(it) },
+    )

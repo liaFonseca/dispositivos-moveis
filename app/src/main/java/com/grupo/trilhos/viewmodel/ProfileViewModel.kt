@@ -34,14 +34,10 @@ class ProfileViewModel(
     private val postRepository: PostRepository,
 ) : ViewModel() {
 
-    private val requestedId: String = savedStateHandle["userId"] ?: "me"
+    val requestedId: String = savedStateHandle["userId"] ?: "me"
 
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
-
-    init {
-        load()
-    }
 
     fun load() {
         viewModelScope.launch {

@@ -50,6 +50,7 @@ import com.grupo.trilhos.location.PlaceNameResolver
 import com.grupo.trilhos.media.PhotoUriFactory
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.ContentType
+import com.grupo.trilhos.model.Difficulty
 import com.grupo.trilhos.ui.components.ErrorBanner
 import com.grupo.trilhos.ui.components.OfflineBanner
 import com.grupo.trilhos.util.Formatters
@@ -153,6 +154,16 @@ fun PublishScreen(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(Category.entries) { category ->
                     FilterChip(state.category == category, { viewModel.onCategoryChange(category) }, label = { Text(category.label) })
+                }
+            }
+
+            Text("Dificuldade", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Difficulty.entries.reversed().forEach { level ->
+                    FilterChip(
+                        state.difficulty == level,
+                        { viewModel.onDifficultyChange(level) },
+                        label = { Text(level.label) })
                 }
             }
 

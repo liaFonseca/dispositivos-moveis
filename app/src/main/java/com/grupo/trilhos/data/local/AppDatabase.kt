@@ -5,8 +5,9 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-// Versão 3: nova tabela pending_posts (publicações feitas sem rede, à espera de envio)
-@Database(entities = [PostEntity::class, PendingPostEntity::class], version = 3, exportSchema = false)
+// Versão 5: nova tabela pending_posts (publicações feitas sem rede, à espera de envio)
+
+@Database(entities = [PostEntity::class, PendingPostEntity::class], version = 5, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun postDao(): PostDao

@@ -21,6 +21,7 @@ data class Post(
     val views: Int = 0,
     val commentsCount: Int = 0,
     val likes: Int = 0,
+    val difficulty: Difficulty? = null,
 ) {
     val interactions: Int get() = commentsCount + likes + ratingCount
 
@@ -40,6 +41,7 @@ data class NewPost(
     val locationName: String?,
     val distanceMeters: Double?,
     val durationSeconds: Int?,
+    val difficulty: Difficulty? = null,
 )
 
 /** Estatísticas para o dashboard do utilizador (requisito: dashboard style statistics). */

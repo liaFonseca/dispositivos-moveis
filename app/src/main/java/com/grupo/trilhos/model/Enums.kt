@@ -31,6 +31,18 @@ enum class ContentType(val label: String) {
     }
 }
 
+/** Dificuldade para percorrer o trilho */
+enum class Difficulty (val label: String) {
+    DIFICIL("Difícil"),
+    MEDIO("Médio"),
+    FACIL("Fácil");
+
+    companion object {
+        fun fromApi(value: String?): Difficulty =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: FACIL
+    }
+}
+
 /** Ordenação dos conteúdos (requisito: sortable by date, rating, interactions...). */
 enum class SortOrder(val label: String, val apiValue: String) {
     POPULAR("Populares", "popular"),

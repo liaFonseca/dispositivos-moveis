@@ -54,7 +54,7 @@ fun ProfileScreen(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Perfil") },
                     navigationIcon = {
-                        if (!state.isMe){
+                        if (!(viewModel.requestedId == "me")){
                             IconButton(onClick = onBack) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,

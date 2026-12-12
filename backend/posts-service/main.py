@@ -18,7 +18,7 @@ app = FastAPI(title="posts-service", description="Publicações, feed, pesquisa 
 
 CATEGORIES = {"MONTANHA", "PRAIA", "CIDADE", "TRILHO", "NATUREZA", "MONUMENTO"}
 TYPES = {"FOTO", "CAMINHADA", "CORRIDA", "MIRADOURO"}
-
+DIFFICULTIES = {"FACIL", "MEDIO", "DIFICIL"}
 
 @app.on_event("startup")
 def startup():
@@ -26,6 +26,7 @@ def startup():
     # Bases de dados criadas antes destas colunas existirem
     add_column_if_missing("posts", "location_name", "TEXT")
     add_column_if_missing("posts", "duration_seconds", "INTEGER")
+    add_column_if_missing("posts", "difficulty", "TEXT")
 
 
 class CreatePostRequest(BaseModel):
@@ -39,6 +40,7 @@ class CreatePostRequest(BaseModel):
     location_name: Optional[str] = None
     distance_meters: Optional[float] = Field(default=None, ge=0)
     duration_seconds: Optional[int] = Field(default=None, ge=0)
+    difficulty: Optional[str] = None
 
 
 class InteractionSummary(BaseModel):
@@ -114,6 +116,10 @@ def create_post(body: CreatePostRequest, background: BackgroundTasks,
         raise HTTPException(422, f"Categoria inválida. Opções: {sorted(CATEGORIES)}")
     if body.type.upper() not in TYPES:
         raise HTTPException(422, f"Tipo inválido. Opções: {sorted(TYPES)}")
+
+    if body.difficulty is not None and body.difficulty.upper() not in DIFFICULTIES:
+        raise HTTPException(422, f"Dificuldade inválida. Opções: {sorted(DIFFICULTIES)}")
+
     post_id = db.create_post(conn, user.id, user.username, body.model_dump())
     conn.commit()
     # Depois de responder à app, avisa os seguidores (em background, não atrasa a publicação)

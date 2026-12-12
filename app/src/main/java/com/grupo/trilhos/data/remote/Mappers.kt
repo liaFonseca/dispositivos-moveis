@@ -11,12 +11,14 @@ import com.grupo.trilhos.data.remote.dto.UserDto
 import com.grupo.trilhos.model.AppNotification
 import com.grupo.trilhos.model.Category
 import com.grupo.trilhos.model.Comment
+import com.grupo.trilhos.model.Difficulty
 import com.grupo.trilhos.model.ContentType
 import com.grupo.trilhos.model.FavoriteList
 import com.grupo.trilhos.model.Message
 import com.grupo.trilhos.model.Post
 import com.grupo.trilhos.model.PostStats
 import com.grupo.trilhos.model.User
+import kotlin.String
 
 // Conversões DTO (rede) -> modelo de domínio (Lab 6, Part 5).
 
@@ -52,27 +54,30 @@ fun UserDto.toDomain() = User(
     isFollowedByMe = isFollowedByMe,
 )
 
-fun PostDto.toDomain() = Post(
-    id = id,
-    authorId = authorId,
-    authorUsername = authorUsername,
-    title = title,
-    description = description,
-    category = Category.fromApi(category),
-    type = ContentType.fromApi(type),
-    photoUrl = resolveMediaUrl(photoUrl),
-    latitude = latitude,
-    longitude = longitude,
-    locationName = locationName,
-    distanceMeters = distanceMeters,
-    durationSeconds = durationSeconds,
-    createdAt = createdAt,
-    ratingAvg = ratingAvg,
-    ratingCount = ratingCount,
-    views = views,
-    commentsCount = commentsCount,
-    likes = likes,
-)
+fun PostDto.toDomain(): Post {
+    return Post(
+        id = id,
+        authorId = authorId,
+        authorUsername = authorUsername,
+        title = title,
+        description = description,
+        category = Category.fromApi(category),
+        type = ContentType.fromApi(type),
+        photoUrl = resolveMediaUrl(photoUrl),
+        latitude = latitude,
+        longitude = longitude,
+        locationName = locationName,
+        distanceMeters = distanceMeters,
+        durationSeconds = durationSeconds,
+        createdAt = createdAt,
+        ratingAvg = ratingAvg,
+        ratingCount = ratingCount,
+        views = views,
+        commentsCount = commentsCount,
+        likes = likes,
+        difficulty = difficulty?.let { Difficulty.fromApi(it) },
+    )
+}
 
 fun StatsDto.toDomain() = PostStats(
     totalPosts = totalPosts,
