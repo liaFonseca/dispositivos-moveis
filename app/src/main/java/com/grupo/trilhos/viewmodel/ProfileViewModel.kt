@@ -51,8 +51,9 @@ class ProfileViewModel(
                 val user = userRepository.getUser(userId)
                 val posts = runCatching { postRepository.getUserPosts(userId) }.getOrDefault(emptyList())
                 _uiState.update {
+                    // errorMessage = null: apaga um erro de uma tentativa anterior (ex.: sessão antiga)
                     it.copy(user = user, posts = posts, isMe = userId == session?.userId,
-                        isLoggedIn = session != null, isLoading = false)
+                        isLoggedIn = session != null, isLoading = false, errorMessage = null)
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errorMessage = "Perfil indisponível de momento") }
