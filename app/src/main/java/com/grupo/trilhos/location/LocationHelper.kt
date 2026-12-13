@@ -21,7 +21,4 @@ class LocationHelper(context: Context) {
         val location = client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).await()
         return location?.let { SimpleLocation(it.latitude, it.longitude) }
     }
-
-    // TODO (Pessoa B): para gravar a rota de uma caminhada, usar client.requestLocationUpdates(...)
-    //  com um callbackFlow, guardar a lista de pontos e somar a distância (Location.distanceBetween).
 }

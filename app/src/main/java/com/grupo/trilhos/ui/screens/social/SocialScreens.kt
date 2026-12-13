@@ -123,7 +123,6 @@ fun DashboardScreen(
                         Text(" $count", modifier = Modifier.width(40.dp))
                     }
                 }
-                // TODO (Pessoa C): mais gráficos (visualizações por publicação, evolução no tempo...)
             }
         }
     }
@@ -282,7 +281,7 @@ private fun FavoriteListContent(
     val selectedList = state.selectedList ?: return
     var postToRemove by remember { mutableStateOf<Post?>(null) }
 
-    // Botão "voltar" do telemóvel faz o mesmo que a seta do topo: volta às listas (e não sai do ecrã todo)
+    // Botão "voltar" do telemóvel faz o mesmo que a seta do topo: volta às listas (e não sai do ecrã)
     BackHandler(onBack = onBack)
 
     BackScaffold(title = selectedList.name, onBack = onBack) { padding ->
