@@ -171,28 +171,6 @@ docker compose down -v                       # parar tudo e APAGAR os dados (só
 
 ---
 
-## 3. Divisão do trabalho
-
-### Pessoa A — Utilizadores
-- **Backend**: `users-service/`, `docker-compose.yml` e `gateway/`.
-- **App**: `AuthRepository`, `UserRepository`, `AuthViewModel`, `SessionViewModel`, `ProfileViewModel`,
-  `ui/screens/auth/`, `ui/screens/profile/`, pesquisa de utilizadores em `ExploreScreen`.
-
-### Pessoa B — Conteúdos
-- **Backend**: `posts-service/` e `media-service/`.
-- **App**: `PostRepository`, `FeedViewModel`, `ExploreViewModel`, `PublishViewModel`, parte de cima do detalhe,
-  `ui/screens/feed/`, `ui/screens/explore/`, `ui/screens/post/`, `location/`, `media/`, `SyncWorker`, Room.
-
-### Pessoa C — Social
-- **Backend**: `interactions-service/`, `lists-service/` e `social-service/`.
-- **App**: `InteractionRepository`, `ListRepository`, `SocialRepository`, `SocialViewModels.kt`, parte de baixo do
-  `PostDetailScreen`, `ui/screens/social/`, `NotificationWorker`, `notifications/`, testes (`app/src/test`).
-
-### O que falta fazer (procurem `TODO` no Android Studio: View › Tool Windows › TODO)
-- B: fila de publicações offline; aviso de "offline" com o `ConnectivityObserver`; miniaturas em dados móveis; (opcional) preencher a distância da caminhada/corrida automaticamente com o GPS.
-- C: ecrã com os posts de uma lista; ecrã de conversa; escolher o utilizador ao partilhar; abrir o post ao tocar na notificação.
-- A: editar o perfil (`updateProfile` já existe no repositório e o endpoint `PUT /users/me` também).
-
 ### Contrato da API
 Os endpoints e o JSON estão definidos em dois sítios que têm de bater certo:
 - App: `data/remote/api/Apis.kt` e `data/remote/dto/`
